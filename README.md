@@ -73,6 +73,12 @@ This attack was useful. The first version of the hidden tests noticed 373 of 439
 Together they notice **428 of 439 (97 %)**. The other 11 are listed in [results/mutation.json](results/mutation.json). They do not change what the library does,
 for example searching nine years ahead for the next date instead of eight. One of them only keeps a handler in memory that is no longer needed.
 
+**The reports say enough.** Perhaps a task is lost because its report is unclear, and not because the model is weak. To find out, six AI agents (Claude) each got one copy of the library with
+three to five of the bugs in it, the visible tests and the reports, but not the healthy code, the hidden tests or any hint about what had been broken. All 24 fixes pass the hidden tests. They can be read
+in [transcripts/fixes-from-reports.md](transcripts/fixes-from-reports.md). This says something about the reports and not about the difficulty: the agents had no limit of six steps, and Claude also helped to write the benchmark.
+It is the second attempt. In the first one every task had a folder of its own, and an agent that looked into the folder of another task could see the healthy version of its file. That happened in four tasks,
+so the result was thrown away.
+
 **The agent cannot cheat its way to a point.** Code from the model only runs in a container without network, without rights, with a read-only disk and with limits on
 memory, processes and time. The final tests run in a new container on a fresh copy that contains nothing of the agent's but the library files. All tests
 must really have run, so ending Python early does not count. Library code that looks at the test runner is rejected.
