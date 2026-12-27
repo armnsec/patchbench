@@ -1,0 +1,25 @@
+name: tests
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: docker build -q -t patchbench-sandbox .
+      - run: python -m pytest -q
+      - name: Every task is real and fair
+        run: python -m patchbench validate
+      - name: The published results come out again from the recorded answers
+        run: |
+          python -m patchbench run --model openai/gpt-oss-20b
+          python -m patchbench run --model openai/gpt-oss-20b --one-shot
+          python -m patchbench run --model qwen/qwen3.8-27b
+          python -m patchbench run --model qwen/qwen3.8-27b --one-shot
+          git diff --exit-code results
