@@ -1,0 +1,53 @@
+title = "The cache I pass to Accounts is ignored"
+issue = '''
+Two `Accounts` objects share one store and one cache:
+
+    cache = Cache(size=100, ttl=60)
+    a, b = Accounts(store, cache), Accounts(store, cache)
+
+After `a.update(...)`, `b.profile(...)` still returns the old data. The strange part: it works when I put any value into
+the cache before I create the two objects.
+'''
+hidden = '''
+from toolbelt.accounts import Accounts
+from toolbelt.cache import Cache
+from toolbelt.kvstore import KVStore
+
+
+def test_an_empty_cache_is_shared():
+    store, cache = KVStore(), Cache(size=100, ttl=60)
+    a, b = Accounts(store, cache), Accounts(store, cache)
+    a.create("ana@example.com", "Ana")
+    assert b.profile("ana@example.com")["name"] == "Ana"
+    a.update("ana@example.com", name="Ana B.")
+    assert b.profile("ana@example.com")["name"] == "Ana B."
+    assert len(cache) == 1
+
+
+def test_without_a_cache_each_object_gets_its_own():
+    a, b = Accounts(), Accounts()
+    a.create("ana@example.com", "Ana")
+    a.profile("ana@example.com")
+    assert a.cache is not b.cache and len(b.cache) == 0
+'''
+
+[[change]]
+file = "toolbelt/accounts.py"
+good = '''
+        self.cache = cache if cache is not None else Cache(size=1000, ttl=300)
+'''
+bad = '''
+        self.cache = cache or Cache(size=1000, ttl=300)
+'''
+
+[[alternative]]
+file = "toolbelt/cache.py"
+old = '''
+    def __len__(self):
+'''
+new = '''
+    def __bool__(self):
+        return True
+
+    def __len__(self):
+'''

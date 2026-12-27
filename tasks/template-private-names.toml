@@ -1,0 +1,61 @@
+title = "Security: templates can read private attributes"
+issue = '''
+Customers may edit their mail templates. One of them wrote `{{ user._password_hash }}` and got the hash. Also
+`{{ user.__class__ }}` works. Names that start with an underscore are documented as private.
+'''
+hidden = '''
+import pytest
+
+from toolbelt.template import TemplateError, render
+
+
+class User:
+    first_name = "Ana"
+    _password_hash = "secret"
+    _groups = ["secret"]
+
+
+CONTEXT = {"user": User(), "users": [User()], "_key": "secret", "row": {"_id": "secret", "n": 1}}
+
+
+@pytest.mark.parametrize("template", [
+    "{{ user._password_hash }}", "{{ user.__class__ }}", "{{ user.first_name.__class__ }}", "{{ users.0._password_hash }}",
+    "{{ _key }}", "{{ row._id }}", "{{ user._password_hash|raw }}", "{% if user._password_hash %}secret{% end %}",
+    "{% for g in user._groups %}{{ g }}{% end %}", "{{ user.__init__.__globals__ }}",
+])
+def test_private_names_are_unreachable(template):
+    try:
+        result = render(template, CONTEXT)
+    except TemplateError:
+        return
+    assert result == ""
+
+
+def test_public_names_still_work():
+    assert render("{{ user.first_name }} {{ users.0.first_name }} {{ row.n }}{% for u in users %}{{ u.first_name }}{% end %}", CONTEXT) == "Ana Ana 1Ana"
+'''
+
+[[change]]
+file = "toolbelt/template.py"
+good = '''
+NAME = re.compile(r"[A-Za-z]\w*(?:\.[A-Za-z0-9]\w*)*")
+'''
+bad = '''
+NAME = re.compile(r"\w+(?:\.\w+)*")
+'''
+
+[[alternative]]
+old = '''
+    if not NAME.fullmatch(name):
+'''
+new = '''
+    if not NAME.fullmatch(name) or any(part.startswith("_") for part in name.split(".")):
+'''
+
+[[wrong]]
+old = '''
+    if not NAME.fullmatch(name):
+'''
+new = '''
+    if not NAME.fullmatch(name) or "__" in name:
+'''

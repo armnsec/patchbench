@@ -1,0 +1,47 @@
+title = "ValueError when a package lists the same dependency twice"
+issue = '''
+One of our packages lists "db" twice, once directly and once through a merge mistake:
+
+    install_order({"app": ["db", "db"], "db": []})
+
+This ends in `ValueError: min() iterable argument is empty`. The duplicate is harmless and should have no effect.
+'''
+hidden = '''
+import pytest
+
+from toolbelt.deps import CycleError, install_batches, install_order
+
+
+def test_duplicates_have_no_effect():
+    assert install_order({"app": ["db", "db"], "db": []}) == ["db", "app"]
+    assert install_order({"app": ["db", "log", "db", "db"], "db": ["log", "log"], "log": []}) == ["log", "db", "app"]
+    assert install_batches({"app": ["db", "db"], "db": []}) == [["db"], ["app"]]
+
+
+def test_a_cycle_is_still_found():
+    with pytest.raises(CycleError) as e:
+        install_order({"a": ["b", "b"], "b": ["a"]})
+    assert sorted(e.value.cycle) == ["a", "b"]
+'''
+
+[[change]]
+file = "toolbelt/deps.py"
+good = '''
+        missing[name] = len(deps)
+'''
+bad = '''
+        missing[name] = len(graph[name])
+'''
+
+[[alternative]]
+new = '''
+        missing[name] = len(set(graph[name]))
+'''
+
+[[wrong]]
+old = '''
+        name = min(needs[name] & stuck)
+'''
+new = '''
+        name = min(needs[name] & stuck, default=name)
+'''

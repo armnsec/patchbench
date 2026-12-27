@@ -1,0 +1,95 @@
+title = "A handler registered with once() ran twice"
+issue = '''
+`bus.once("stock.low", order_goods)` ordered the goods twice. Another handler with a higher priority reacts to the first
+"stock.low" by emitting "stock.low" again with more details. After that `order_goods` ran for the second event and then
+also for the first one.
+'''
+hidden = '''
+import pytest
+
+from toolbelt.events import Bus
+
+
+def test_event_emitted_again_by_another_handler():
+    seen, bus = [], Bus()
+
+    def add_details(event, payload):
+        if payload == "short":
+            bus.emit(event, "detailed")
+    bus.on("stock.low", add_details, priority=1)
+    bus.once("stock.low", lambda e, p: seen.append(p))
+    bus.emit("stock.low", "short")
+    bus.emit("stock.low", "later")
+    assert len(seen) == 1
+
+
+def test_event_emitted_again_by_the_handler_itself():
+    seen, bus = [], Bus()
+
+    def handler(event, payload):
+        seen.append(payload)
+        bus.emit(event, payload + 1)
+    bus.once("x", handler)
+    bus.emit("x", 1)
+    assert seen == [1]
+
+
+def test_a_failing_handler_is_not_tried_again():
+    seen, bus = [], Bus()
+
+    def handler(event, payload):
+        seen.append(payload)
+        raise OSError
+    bus.once("x", handler)
+    with pytest.raises(ExceptionGroup):
+        bus.emit("x", 1)
+    bus.emit("x", 2)
+    assert seen == [1]
+
+
+def test_two_registrations_run_once_each_and_can_be_removed():
+    seen, bus = [], Bus()
+    handler = lambda e, p: seen.append(p)
+    bus.once("x", handler)
+    bus.once("x", handler)
+    off = bus.once("x", handler)
+    off()
+    bus.emit("x", 1)
+    bus.emit("x", 2)
+    assert seen == [1, 1]
+'''
+
+[[change]]
+file = "toolbelt/events.py"
+good = '''
+        waiting = [handler]
+
+        def run(event, payload):
+            off()
+            if waiting:
+                waiting.pop()(event, payload)
+'''
+bad = '''
+        def run(event, payload):
+            off()
+            handler(event, payload)
+'''
+
+[[alternative]]
+new = '''
+        done = False
+
+        def run(event, payload):
+            nonlocal done
+            off()
+            if not done:
+                done = True
+                handler(event, payload)
+'''
+
+[[wrong]]
+new = '''
+        def run(event, payload):
+            handler(event, payload)
+            off()
+'''

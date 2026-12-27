@@ -1,0 +1,63 @@
+title = "Page fails when a list is empty"
+issue = '''
+The cart page works as long as there is something in the cart. For an empty cart rendering stops with
+`TemplateError: 'end' without a block`:
+
+    render("Cart:{% for item in items %} {{ item }}{% end %} Total: 0", {"items": []})
+    # expected "Cart: Total: 0"
+'''
+hidden = '''
+import pytest
+
+from toolbelt.template import render
+
+
+@pytest.mark.parametrize("template, expected", [
+    ("Cart:{% for i in none %} {{ i }}{% end %} Total: 0", "Cart: Total: 0"),
+    ("a{% for i in none %}{% if i %}x{% end %}y{% end %}b", "ab"),
+    ("a{% for i in none %}{% for j in two %}x{% end %}y{% end %}b", "ab"),
+    ("a{% for j in two %}{{ j }}{% for i in none %}x{% end %},{% end %}b", "a1,2,b"),
+    ("a{% if two %}b{% for i in none %}x{% end %}c{% end %}d", "abcd"),
+    ("a{% for i in missing %}x{% end %}b", "ab"),
+    ("a{% for i in null %}x{% end %}b", "ab"),
+    ("a{% for i in none %}x{% end %}b{% for j in two %}{{ j }}{% end %}", "ab12"),
+])
+def test_empty_loops(template, expected):
+    assert render(template, {"none": [], "null": None, "two": [1, 2]}) == expected
+'''
+
+[[change]]
+file = "toolbelt/template.py"
+good = '''
+            items, after = list(_lookup(m[2], context) or []), None
+            for item in items or [""]:  # walk the block once for an empty list too, to find its end
+                inner, after = _block(parts, at, {**context, m[1]: item}, nested=True)
+                if items:
+                    out += inner
+            at = after
+'''
+bad = '''
+            start = at
+            for item in _lookup(m[2], context) or []:
+                inner, at = _block(parts, start, {**context, m[1]: item}, nested=True)
+                out += inner
+'''
+
+[[alternative]]
+new = '''
+            start, (_, at) = at, _block(parts, at, {**context, m[1]: ""}, nested=True)
+            for item in _lookup(m[2], context) or []:
+                out += _block(parts, start, {**context, m[1]: item}, nested=True)[0]
+'''
+
+[[wrong]]
+new = '''
+            start, items = at, _lookup(m[2], context) or []
+            for item in items:
+                inner, at = _block(parts, start, {**context, m[1]: item}, nested=True)
+                out += inner
+            if not items:
+                while parts[at + 2] != "end":
+                    at += 3
+                at += 3
+'''

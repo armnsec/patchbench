@@ -1,0 +1,64 @@
+title = "A refund is not split like the charge it belongs to"
+issue = '''
+A charge of 100 cents for three people is split into 34, 33 and 33. When we refund it, `Money(-100, "USD").split([1, 1, 1])`
+gives -33, -33 and -34. After a full refund the first person still owes one cent and the third got one too many.
+
+A refund has to be the exact mirror image of the charge, for all weights.
+'''
+hidden = '''
+from toolbelt.money import Money
+
+
+def split(units, weights):
+    return [m.units for m in Money(units, "USD").split(weights)]
+
+
+def test_refund_mirrors_the_charge():
+    assert split(-100, [1, 1, 1]) == [-34, -33, -33]
+    for units in (1, 7, 99, 100, 1001, 12345):
+        for weights in ([1, 1, 1], [3, 2, 1], [0, 1, 6], [10, 1, 1, 1], [5]):
+            assert split(-units, weights) == [-part for part in split(units, weights)]
+            assert sum(split(-units, weights)) == -units
+
+
+def test_charges_are_unchanged():
+    assert split(100, [1, 1, 1]) == [34, 33, 33] and split(10, [1, 2, 3]) == [2, 3, 5] and split(0, [1, 1]) == [0, 0]
+'''
+
+[[change]]
+file = "toolbelt/money.py"
+good = '''
+        sign = -1 if self.units < 0 else 1
+        exact = [divmod(abs(self.units) * w, total) for w in weights]
+        parts = [whole for whole, _ in exact]
+        left = abs(self.units) - sum(parts)
+        for i in sorted(range(len(parts)), key=lambda i: -exact[i][1])[:left]:
+            parts[i] += 1
+        return [Money(sign * p, self.currency) for p in parts]
+'''
+bad = '''
+        exact = [divmod(self.units * w, total) for w in weights]
+        parts = [whole for whole, _ in exact]
+        left = self.units - sum(parts)
+        for i in sorted(range(len(parts)), key=lambda i: -exact[i][1])[:left]:
+            parts[i] += 1
+        return [Money(p, self.currency) for p in parts]
+'''
+
+[[alternative]]
+old = '''
+        exact = [divmod(self.units * w, total) for w in weights]
+'''
+new = '''
+        if self.units < 0:
+            return [Money(-p.units, self.currency) for p in Money(-self.units, self.currency).split(weights)]
+        exact = [divmod(self.units * w, total) for w in weights]
+'''
+
+[[wrong]]
+old = '''
+        return [Money(p, self.currency) for p in parts]
+'''
+new = '''
+        return [Money(p, self.currency) for p in (parts if self.units >= 0 else reversed(parts))]
+'''

@@ -1,0 +1,83 @@
+title = "A handler is skipped when the one before it removes itself"
+issue = '''
+For "user.created" we register a welcome mail with `bus.once(...)` and after it an audit handler with `bus.on(...)`. The
+audit log misses the very first user. From the second user on it is complete.
+'''
+hidden = '''
+from toolbelt.events import Bus
+
+
+def test_handler_after_a_once_handler_runs():
+    seen, bus = [], Bus()
+    bus.once("user.created", lambda e, p: seen.append("mail"))
+    bus.on("user.created", lambda e, p: seen.append("audit"))
+    bus.emit("user.created")
+    bus.emit("user.created")
+    assert seen == ["mail", "audit", "audit"]
+
+
+def test_handler_that_removes_itself():
+    seen, bus = [], Bus()
+
+    def first(event, payload):
+        seen.append("first")
+        off()
+    off = bus.on("x", first)
+    bus.on("x", lambda e, p: seen.append("second"))
+    bus.emit("x")
+    bus.emit("x")
+    assert seen == ["first", "second", "second"]
+
+
+def test_handlers_added_or_removed_during_an_event_count_from_the_next_one():
+    seen, bus = [], Bus()
+
+    def first(event, payload):
+        seen.append("first")
+        off_second()
+        if len(seen) == 1:
+            bus.on("x", lambda e, p: seen.append("new"))
+    bus.on("x", first)
+    off_second = bus.on("x", lambda e, p: seen.append("second"))
+    bus.emit("x")
+    assert seen == ["first", "second"]
+    bus.emit("x")
+    assert seen == ["first", "second", "first", "new"]
+'''
+
+[[change]]
+file = "toolbelt/events.py"
+good = '''
+        for _, _, topic, handler in list(self._handlers):
+'''
+bad = '''
+        for _, _, topic, handler in self._handlers:
+'''
+
+[[alternative]]
+old = '''
+                self._handlers.remove(entry)
+'''
+new = '''
+                self._handlers = [e for e in self._handlers if e is not entry]
+'''
+
+[[alternative]]
+old = '''
+        self._handlers.append(entry)
+        self._handlers.sort(key=lambda e: e[:2])
+'''
+new = '''
+        self._handlers = sorted([*self._handlers, entry], key=lambda e: e[:2])
+'''
+
+[[wrong]]
+old = '''
+        def run(event, payload):
+            off()
+            if waiting:
+'''
+new = '''
+        def run(event, payload):
+            if waiting:
+'''

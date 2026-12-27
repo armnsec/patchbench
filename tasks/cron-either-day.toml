@@ -1,0 +1,65 @@
+title = "Day of month and day of week should be alternatives"
+issue = '''
+`0 9 10 * 5` is supposed to run at 09:00 on the 10th of every month and also on every Friday, as it does in crontab.
+Our scheduler only starts the job when the 10th happens to be a Friday.
+'''
+hidden = '''
+from datetime import datetime
+
+from toolbelt.cron import Cron
+
+
+def days(expression):  # 1 March 2026 is a Sunday
+    cron = Cron(expression)
+    return [d for d in range(1, 32) if cron.matches(datetime(2026, 3, d, 9, 0))]
+
+
+def test_either_day_matches_when_both_are_limited():
+    assert days("0 9 10 * 5") == [6, 10, 13, 20, 27]
+    assert Cron("0 9 10 * 5").next_after(datetime(2026, 3, 6, 9, 0)) == datetime(2026, 3, 10, 9, 0)
+
+
+def test_a_single_limit_still_limits():
+    assert days("0 9 * * 5") == [6, 13, 20, 27]
+    assert days("0 9 10 * *") == [10]
+    assert days("0 9 * * *") == list(range(1, 32))
+
+
+def test_time_and_month_still_count():
+    cron = Cron("0 9 10 3 5")
+    assert not cron.matches(datetime(2026, 3, 10, 10, 0)) and not cron.matches(datetime(2026, 4, 10, 9, 0))
+'''
+
+[[change]]
+file = "toolbelt/cron.py"
+good = '''
+        in_week = (t.weekday() + 1) % 7 in self.week_days
+        if self.any_month_day or self.any_week_day:
+            return in_month and in_week
+        return in_month or in_week
+'''
+bad = '''
+        in_week = (t.weekday() + 1) % 7 in self.week_days
+        return in_month and in_week
+'''
+
+[[change]]
+file = "toolbelt/cron.py"
+good = '''
+        self.any_month_day, self.any_week_day = dom == "*", dow == "*"
+'''
+bad = ''
+
+[[alternative]]
+new = '''
+        in_week = (t.weekday() + 1) % 7 in self.week_days
+        if len(self.month_days) == 31 or len(self.week_days) == 7:
+            return in_month and in_week
+        return in_month or in_week
+'''
+
+[[wrong]]
+new = '''
+        in_week = (t.weekday() + 1) % 7 in self.week_days
+        return in_month or in_week
+'''

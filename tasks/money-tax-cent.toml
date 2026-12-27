@@ -1,0 +1,55 @@
+title = "Tax is off by one cent for some prices"
+issue = '''
+Our accountant found that `Money(180, "GBP").percent(17.5)` gives 0.31 GBP. The exact value is 31.5 pence, and with
+"round half to even" that has to be 0.32. 3.40 GBP is wrong as well (59 instead of 60 pence). Most prices are right.
+'''
+hidden = '''
+from fractions import Fraction
+
+from toolbelt.money import Money
+
+
+def test_reported_prices():
+    assert Money(180, "GBP").percent(17.5).units == 32
+    assert Money(340, "GBP").percent(17.5).units == 60
+
+
+def test_all_prices_are_exact():
+    for rate in (17.5, 7.25, 2.5, 18, 0.1, 19.6):
+        for units in range(-3001, 3001, 7):
+            exact = Fraction(str(rate)) * units / 100
+            assert Money(units, "GBP").percent(rate) == Money(round(exact), "GBP")  # Fraction rounds half to even
+
+
+def test_halves_go_to_the_even_neighbour():
+    assert [Money(u, "GBP").percent(17.5).units for u in (60, 140, 220, -60, -180)] == [10, 24, 38, -10, -32]
+    assert [Money(u, "GBP").percent(17.5).units for u in range(0, 3001, 20)] == [round(Fraction(7 * u, 40)) for u in range(0, 3001, 20)]
+'''
+
+[[change]]
+file = "toolbelt/money.py"
+good = '''
+        exact = Decimal(self.units) * Decimal(str(rate)) / 100
+        return Money(int(exact.quantize(Decimal(1), ROUND_HALF_EVEN)), self.currency)
+'''
+bad = '''
+        return Money(round(self.units * (rate / 100)), self.currency)
+'''
+
+[[change]]
+file = "toolbelt/money.py"
+good = '''
+from decimal import ROUND_HALF_EVEN, Decimal
+'''
+bad = ''
+
+[[alternative]]
+new = '''
+        from fractions import Fraction
+        return Money(round(self.units * Fraction(str(rate)) / 100), self.currency)
+'''
+
+[[wrong]]
+new = '''
+        return Money(int(self.units * rate / 100 + 0.5), self.currency)
+'''

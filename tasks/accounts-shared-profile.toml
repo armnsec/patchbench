@@ -1,0 +1,65 @@
+title = "Changing a returned profile changes it for everybody"
+issue = '''
+For one mail we do `profile = accounts.profile("ana@example.com")` and then `profile["tags"].append("vip")`. We never
+call `update`. Even so, every later call of `profile()` shows the tag "vip", until the cache entry expires.
+'''
+hidden = '''
+from toolbelt.accounts import Accounts
+
+
+def account():
+    accounts = Accounts()
+    accounts.create("ana@example.com", "Ana")
+    accounts.update("ana@example.com", tags=["new"], address={"city": "Lisbon"})
+    return accounts
+
+
+def test_a_profile_is_a_private_copy():
+    accounts = account()
+    for _ in range(2):  # the first call reads the store, the second one the cache
+        profile = accounts.profile("ana@example.com")
+        profile["tags"].append("vip")
+        profile["address"]["city"] = "Rome"
+        profile["name"] = "changed"
+    assert accounts.profile("ana@example.com") == {"email": "ana@example.com", "name": "Ana", "tags": ["new"], "address": {"city": "Lisbon"}}
+
+
+def test_the_cache_is_still_used():
+    accounts = account()
+    accounts.profile("ana@example.com")
+    reads = []
+    original = accounts.store.get
+    accounts.store.get = lambda *args: reads.append(args) or original(*args)
+    assert accounts.profile("ana@example.com")["name"] == "Ana" and reads == []
+'''
+
+[[change]]
+file = "toolbelt/accounts.py"
+good = '''
+        return copy.deepcopy(found)
+'''
+bad = '''
+        return found
+'''
+
+[[change]]
+file = "toolbelt/accounts.py"
+good = '''
+import copy
+
+from .cache import Cache
+'''
+bad = '''
+from .cache import Cache
+'''
+
+[[alternative]]
+new = '''
+        import json
+        return json.loads(json.dumps(found))
+'''
+
+[[wrong]]
+new = '''
+        return dict(found)
+'''

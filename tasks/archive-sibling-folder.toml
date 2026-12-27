@@ -1,0 +1,57 @@
+title = "Security: an archive can write next to the target folder"
+issue = '''
+We unpack customer uploads into `/data/uploads`. A tester sent us a ZIP file with an entry called
+`../uploads-old/index.html`. It was unpacked without any error and replaced a file in `/data/uploads-old`.
+Entries such as `../other/file` are refused as they should be.
+'''
+hidden = '''
+import io
+import zipfile
+
+import pytest
+
+from toolbelt.archive import UnsafeArchive, safe_extract
+
+
+def zipped(*names):
+    data = io.BytesIO()
+    with zipfile.ZipFile(data, "w") as z:
+        for name in names:
+            z.writestr(name, "text")
+    return data
+
+
+@pytest.mark.parametrize("name", ["../uploads-old/x", "../uploads2", "../x", "a/../../uploads-old/x", "/uploads-old/x",
+                                  "..\\\\uploads-old\\\\x"])
+def test_nothing_leaves_the_folder(tmp_path, name):
+    if name.startswith("/"):
+        name = str(tmp_path) + name
+    with pytest.raises(UnsafeArchive):
+        safe_extract(zipped("good.txt", name), tmp_path / "uploads")
+    assert [p for p in tmp_path.rglob("*") if p.is_file()] == []
+
+
+def test_harmless_names_still_work(tmp_path):
+    safe_extract(zipped("a/b.txt", "a..b.txt", "c/../d.txt", "..hidden"), tmp_path / "uploads")
+    found = sorted(p.relative_to(tmp_path / "uploads").as_posix() for p in tmp_path.rglob("*") if p.is_file())
+    assert found == ["..hidden", "a..b.txt", "a/b.txt", "d.txt"]
+'''
+
+[[change]]
+file = "toolbelt/archive.py"
+good = '''
+            if not target.is_relative_to(dest):
+'''
+bad = '''
+            if not str(target).startswith(str(dest)):
+'''
+
+[[alternative]]
+new = '''
+            if dest not in [target, *target.parents]:
+'''
+
+[[wrong]]
+new = '''
+            if ".." in e.filename or not str(target).startswith(str(dest)):
+'''

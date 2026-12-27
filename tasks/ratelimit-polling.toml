@@ -1,0 +1,65 @@
+title = "A client that polls often is locked out for ever"
+issue = '''
+Our limit is one request per second with a burst of 5. A client used up its burst and then tried again every 0.3
+seconds. It never got through again. Another client that waited two seconds between attempts had no problem.
+
+Polling more often must not earn fewer tokens: in the long run each client should get one request per second.
+'''
+hidden = '''
+from toolbelt.ratelimit import RateLimiter
+
+
+class Clock:
+    now = 0.0
+
+    def __call__(self):
+        return self.now
+
+
+def empty():
+    clock = Clock()
+    limiter = RateLimiter(rate=1, burst=5, clock=clock)
+    assert all(limiter.allow("k") for _ in range(5)) and not limiter.allow("k")
+    return limiter, clock
+
+
+def test_polling_gets_the_full_rate():
+    limiter, clock = empty()
+    granted = 0
+    for n in range(1, 257):
+        clock.now = n * 0.375
+        granted += limiter.allow("k")
+    assert granted == 96
+
+
+def test_wait_time_counts_partial_tokens():
+    limiter, clock = empty()
+    clock.now = 0.25
+    assert limiter.wait_time("k") == 0.75
+    clock.now = 0.5
+    assert limiter.wait_time("k") == 0.5
+
+
+def test_idle_clients_never_save_more_than_the_burst():
+    limiter, clock = empty()
+    clock.now = 1000
+    assert [limiter.allow("k") for _ in range(6)] == [True] * 5 + [False]
+'''
+
+[[change]]
+file = "toolbelt/ratelimit.py"
+good = '''
+        tokens = min(self.burst, tokens + (now - last) * self.rate)
+'''
+bad = '''
+        tokens = min(self.burst, tokens + int((now - last) * self.rate))
+'''
+
+[[wrong]]
+new = '''
+        gained = int((now - last) * self.rate)
+        if not gained:
+            self._buckets.setdefault(key, (tokens, last))
+            return tokens
+        tokens = min(self.burst, tokens + gained)
+'''

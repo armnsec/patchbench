@@ -1,0 +1,78 @@
+title = "Live entries disappear although the cache is not full"
+issue = '''
+I use a cache with `size=2`. "config" lives for 100 seconds, "token" for 1 second. A minute later I store a second
+token, and "config" is gone, although the only other entry had expired long before:
+
+    cache = Cache(size=2, ttl=100)
+    cache.put("config", 1)
+    cache.put("token", "abc", ttl=1)
+    # 60 seconds later
+    cache.put("token2", "def")
+    cache.get("config")   # None, expected 1
+
+The class promises to hold `size` *live* entries.
+'''
+hidden = '''
+from toolbelt.cache import Cache
+
+
+class Clock:
+    now = 0.0
+
+    def __call__(self):
+        return self.now
+
+
+def filled():
+    clock = Clock()
+    cache = Cache(size=2, ttl=100, clock=clock)
+    cache.put("config", 1)
+    cache.put("token", 2, ttl=1)
+    return cache, clock
+
+
+def test_expired_entries_take_no_space():
+    cache, clock = filled()
+    clock.now = 60
+    cache.put("token2", 3)
+    assert cache.get("config") == 1 and cache.get("token2") == 3 and len(cache) == 2
+
+
+def test_full_cache_still_evicts_the_least_recently_used():
+    cache, _ = filled()
+    cache.put("c", 3)
+    assert cache.get("config") is None and cache.get("token") == 2 and cache.get("c") == 3
+
+
+def test_replacing_an_entry_evicts_nothing():
+    cache, clock = filled()
+    cache.put("token", 5)
+    clock.now = 60
+    assert cache.get("config") == 1 and cache.get("token") == 5
+'''
+
+[[change]]
+file = "toolbelt/cache.py"
+good = '''
+    def put(self, key, value, ttl=None):
+        self._purge()
+'''
+bad = '''
+    def put(self, key, value, ttl=None):
+'''
+
+[[alternative]]
+old = '''
+        while len(self._items) > self.size:
+'''
+new = '''
+        self._purge()
+        while len(self._items) > self.size:
+'''
+
+[[wrong]]
+new = '''
+    def put(self, key, value, ttl=None):
+        if len(self) >= self.size:
+            self._items.popitem(last=False)
+'''

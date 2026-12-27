@@ -1,0 +1,87 @@
+title = "apply(old, diff(old, new)) does not always give new"
+issue = '''
+We generated random documents and checked that `apply(old, diff(old, new)) == new`. Most of them pass. Two that do not:
+
+    old, new = {"items": [1, 2, 3, 4]}, {"items": [1]}      # PatchError: bad list position '3'
+    old, new = {}, {"~1": "tilde one"}                      # gives {"/": "tilde one"}
+'''
+hidden = '''
+import copy
+import random
+
+import pytest
+
+from toolbelt.jsonpatch import PatchError, apply, diff
+
+
+def document(rng, depth=0):
+    kind = rng.randrange(6 if depth < 3 else 4)
+    if kind == 4:
+        return [document(rng, depth + 1) for _ in range(rng.randrange(5))]
+    if kind == 5:
+        return {rng.choice(["a", "b", "~", "/", "~0", "~1", "~01", "a/b", "~~1/", ""]): document(rng, depth + 1) for _ in range(rng.randrange(5))}
+    return [None, "text", rng.randrange(3), rng.random() < 0.5][kind]
+
+
+def test_the_two_reported_documents():
+    for old, new in (({"items": [1, 2, 3, 4]}, {"items": [1]}), ({}, {"~1": "tilde one"})):
+        assert apply(old, diff(old, new)) == new
+
+
+def test_random_documents_survive_the_round_trip():
+    rng = random.Random(1)
+    for _ in range(3000):
+        old, new = document(rng), document(rng)
+        before = copy.deepcopy(old)
+        assert repr(apply(old, diff(old, new))) is not None and apply(old, diff(old, new)) == new and old == before
+
+
+def test_paths_follow_the_standard():
+    assert diff({}, {"a/b": 1, "m~n": 2}) == [{"op": "add", "path": "/a~1b", "value": 1}, {"op": "add", "path": "/m~0n", "value": 2}]
+    with pytest.raises(PatchError):
+        apply([1], [{"op": "remove", "path": "/3"}])
+'''
+
+[[change]]
+file = "toolbelt/jsonpatch.py"
+good = '''
+        ops += [{"op": "remove", "path": f"{path}/{i}"} for i in reversed(range(common, len(old)))]
+'''
+bad = '''
+        ops += [{"op": "remove", "path": f"{path}/{i}"} for i in range(common, len(old))]
+'''
+
+[[change]]
+file = "toolbelt/jsonpatch.py"
+good = '''
+    return part.replace("~1", "/").replace("~0", "~")
+'''
+bad = '''
+    return part.replace("~0", "~").replace("~1", "/")
+'''
+
+[[alternative]]
+new = '''
+        ops += [{"op": "remove", "path": f"{path}/{common}"}] * (len(old) - common)
+'''
+
+[[alternative]]
+old = '''
+    return part.replace("~0", "~").replace("~1", "/")
+'''
+new = '''
+    return "~".join(p.replace("~1", "/") for p in part.split("~0"))
+'''
+
+[[wrong]]
+new = '''
+        ops += [{"op": "remove", "path": f"{path}/{i}"} for i in reversed(range(common, len(old)))]
+'''
+
+[[wrong]]
+old = '''
+    return key.replace("~", "~0").replace("/", "~1")
+'''
+new = '''
+    return key.replace("/", "~1").replace("~", "~0")
+'''

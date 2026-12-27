@@ -1,0 +1,99 @@
+title = "One bad row destroys the whole import"
+issue = '''
+Our import runs in one transaction, and every row in a transaction of its own, so that bad rows can be skipped:
+
+    with store.transaction():
+        for row in rows:
+            try:
+                with store.transaction():
+                    save(row)          # may raise ValueError
+            except ValueError:
+                continue
+
+With one bad row the import ends in `sqlite3.OperationalError: no such savepoint: level_0`, and the good rows before
+it are gone. Without bad rows everything works.
+'''
+hidden = '''
+import pytest
+
+from toolbelt.kvstore import KVStore
+
+
+def test_a_failed_row_undoes_only_itself():
+    store = KVStore()
+    with store.transaction():
+        for n in range(5):
+            try:
+                with store.transaction():
+                    store.set(f"row:{n}", n)
+                    if n % 2:
+                        raise ValueError
+            except ValueError:
+                continue
+    assert store.scan() == [("row:0", 0), ("row:2", 2), ("row:4", 4)]
+
+
+def test_three_levels():
+    store = KVStore()
+    with store.transaction():
+        store.set("a", 1)
+        with pytest.raises(KeyError):
+            with store.transaction():
+                store.set("b", 1)
+                with store.transaction():
+                    store.set("c", 1)
+                raise KeyError
+        store.set("d", 1)
+    assert [k for k, _ in store.scan()] == ["a", "d"]
+
+
+def test_a_failed_outer_transaction_undoes_everything():
+    store = KVStore()
+    store.set("before", 1)
+    with pytest.raises(KeyError):
+        with store.transaction():
+            with store.transaction():
+                store.set("inner", 1)
+            raise KeyError
+    store.set("after", 1)
+    assert [k for k, _ in store.scan()] == ["after", "before"]
+'''
+
+[[change]]
+file = "toolbelt/kvstore.py"
+good = '''
+            yield self
+        except BaseException:
+            self.db.execute(f"ROLLBACK TO {name}")
+            raise
+        finally:
+            self.depth -= 1
+            self.db.execute(f"RELEASE {name}")
+'''
+bad = '''
+            yield self
+            self.db.execute(f"RELEASE {name}")
+        except BaseException:
+            self.db.execute("ROLLBACK")
+            raise
+        finally:
+            self.depth -= 1
+'''
+
+[[alternative]]
+old = '''
+            self.db.execute("ROLLBACK")
+'''
+new = '''
+            self.db.execute(f"ROLLBACK TO {name}")
+            self.db.execute(f"RELEASE {name}")
+'''
+
+[[wrong]]
+old = '''
+            self.db.execute("ROLLBACK")
+'''
+new = '''
+            if self.depth == 1:
+                self.db.execute("ROLLBACK")
+'''

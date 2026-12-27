@@ -1,0 +1,88 @@
+title = "delete_prefix deletes the data of other customers"
+issue = '''
+We called `store.delete_prefix("user_1:")` to remove one customer. It also removed every key of the customer "userA1".
+`scan("user_1:")` lists those keys too. Both functions promise to look for keys that start with exactly the given text.
+'''
+hidden = '''
+import pytest
+
+from toolbelt.kvstore import KVStore
+
+KEYS = ["user_1:a", "userA1:a", "USER_1:a", "50%:x", "500:x", "a*b", "aXb", "a?b", "[x]1", "x1", "back\\\\slash"]
+
+
+@pytest.mark.parametrize("prefix", ["user_1:", "USER_1:", "50%", "a*", "a?", "[x]", "x", "back\\\\", "", "nothing"])
+def test_prefixes_are_taken_literally(prefix):
+    store = KVStore()
+    for key in KEYS:
+        store.set(key, 1)
+    expected = sorted(k for k in KEYS if k.startswith(prefix))
+    assert [k for k, _ in store.scan(prefix)] == expected
+    assert store.delete_prefix(prefix) == len(expected)
+    assert [k for k, _ in store.scan()] == sorted(k for k in KEYS if not k.startswith(prefix))
+'''
+
+[[change]]
+file = "toolbelt/kvstore.py"
+good = '''
+        # GLOB is case-sensitive; its special characters are made harmless by wrapping them in brackets
+        return "".join(f"[{c}]" if c in "*?[" else c for c in prefix) + "*"
+'''
+bad = '''
+        return prefix + "%"
+'''
+
+[[change]]
+file = "toolbelt/kvstore.py"
+good = '''
+        rows = self.db.execute("SELECT key, value FROM kv WHERE key GLOB ? ORDER BY key", (self._starts_with(prefix),))
+'''
+bad = '''
+        rows = self.db.execute("SELECT key, value FROM kv WHERE key LIKE ? ORDER BY key", (self._starts_with(prefix),))
+'''
+
+[[change]]
+file = "toolbelt/kvstore.py"
+good = '''
+        return self.db.execute("DELETE FROM kv WHERE key GLOB ?", (self._starts_with(prefix),)).rowcount
+'''
+bad = '''
+        return self.db.execute("DELETE FROM kv WHERE key LIKE ?", (self._starts_with(prefix),)).rowcount
+'''
+
+[[alternative]]
+old = '''
+        rows = self.db.execute("SELECT key, value FROM kv WHERE key LIKE ? ORDER BY key", (self._starts_with(prefix),))
+'''
+new = '''
+        rows = self.db.execute("SELECT key, value FROM kv WHERE substr(key, 1, ?) = ? ORDER BY key", (len(prefix), prefix))
+'''
+
+[[alternative]]
+old = '''
+        return self.db.execute("DELETE FROM kv WHERE key LIKE ?", (self._starts_with(prefix),)).rowcount
+'''
+new = '''
+        return self.db.execute("DELETE FROM kv WHERE substr(key, 1, ?) = ?", (len(prefix), prefix)).rowcount
+'''
+
+[[wrong]]
+new = '''
+        return prefix.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+'''
+
+[[wrong]]
+old = '''
+        rows = self.db.execute("SELECT key, value FROM kv WHERE key LIKE ? ORDER BY key", (self._starts_with(prefix),))
+'''
+new = '''
+        rows = self.db.execute(r"SELECT key, value FROM kv WHERE key LIKE ? ESCAPE '\' ORDER BY key", (self._starts_with(prefix),))
+'''
+
+[[wrong]]
+old = '''
+        return self.db.execute("DELETE FROM kv WHERE key LIKE ?", (self._starts_with(prefix),)).rowcount
+'''
+new = '''
+        return self.db.execute(r"DELETE FROM kv WHERE key LIKE ? ESCAPE '\'", (self._starts_with(prefix),)).rowcount
+'''

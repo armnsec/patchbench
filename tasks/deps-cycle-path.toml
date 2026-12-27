@@ -1,0 +1,50 @@
+title = "The cycle error blames packages that are not part of the cycle"
+issue = '''
+`api` needs `db`, `db` needs `cache` and `cache` needs `db`. The error message is
+
+    CycleError: api -> db -> cache -> api
+
+but `cache` does not need `api` at all. We spent an hour looking at the wrong package. The error, and its `cycle`
+attribute, should only name packages that really need each other.
+'''
+hidden = '''
+import pytest
+
+from toolbelt.deps import CycleError, install_order
+
+
+@pytest.mark.parametrize("graph, cycle", [
+    ({"api": ["db"], "db": ["cache"], "cache": ["db"]}, ["db", "cache"]),
+    ({"a": ["b"], "b": ["c"], "c": ["d"], "d": ["e"], "e": ["c"]}, ["c", "d", "e"]),
+    ({"a": ["b"], "b": ["a"]}, ["a", "b"]),
+    ({"a": ["z"], "z": ["z"]}, ["z"]),
+])
+def test_only_members_of_the_cycle_are_named(graph, cycle):
+    with pytest.raises(CycleError) as e:
+        install_order(graph)
+    found = e.value.cycle
+    start = found.index(cycle[0])  # the cycle may be written down from any of its members
+    assert found[start:] + found[:start] == cycle
+    assert str(e.value) == " -> ".join([*found, found[0]])
+'''
+
+[[change]]
+file = "toolbelt/deps.py"
+good = '''
+    return path[path.index(name):]
+'''
+bad = '''
+    return path
+'''
+
+[[alternative]]
+new = '''
+    while path[0] != name:
+        path.pop(0)
+    return path
+'''
+
+[[wrong]]
+new = '''
+    return path[1:] if len(path) > 2 else path
+'''

@@ -1,0 +1,45 @@
+title = "NOT swallows the rest of the query"
+issue = '''
+`NOT archived status:open` should find open documents without the word "archived". It also returns
+`{"title": "archived notes", "status": "closed"}`. It looks as if NOT applied to everything that follows it.
+'''
+hidden = '''
+import itertools
+
+import pytest
+
+from toolbelt.query import compile_query
+
+DOCS = [{"a": "red" if r else "", "b": "blue" if b else "", "state": "open" if o else "closed"}
+        for r, b, o in itertools.product([0, 1], repeat=3)]
+
+
+@pytest.mark.parametrize("query, expected", [
+    ("NOT red state:open", lambda r, b, o: not r and o),
+    ("NOT red AND NOT blue", lambda r, b, o: not r and not b),
+    ("NOT red OR blue", lambda r, b, o: not r or b),
+    ("NOT state:open red", lambda r, b, o: not o and r),
+    ("NOT (red OR blue) state:open", lambda r, b, o: not (r or b) and o),
+    ("NOT NOT red blue", lambda r, b, o: r and b),
+    ("red OR NOT blue state:open", lambda r, b, o: r or (not b and o)),
+])
+def test_not_applies_to_the_next_term_only(query, expected):
+    test = compile_query(query)
+    for doc in DOCS:
+        assert test(doc) == bool(expected(doc["a"] == "red", doc["b"] == "blue", doc["state"] == "open")), doc
+'''
+
+[[change]]
+file = "toolbelt/query.py"
+good = '''
+            inner = self.unary()
+'''
+bad = '''
+            inner = self.both()
+'''
+
+[[wrong]]
+new = '''
+            word = self.take()[1]
+            inner = lambda doc: any(word in str(v).lower() for v in doc.values())
+'''

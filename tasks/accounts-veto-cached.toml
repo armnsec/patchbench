@@ -1,0 +1,87 @@
+title = "A refused name shows up anyway"
+issue = '''
+Our handler for "account.changing" writes `accounts.profile(email)` to a log and refuses rude names by raising an error.
+When a name is refused, `update` raises as it should and the database keeps the old name. But for the next five minutes
+`accounts.profile(email)` returns the refused name.
+'''
+hidden = '''
+import pytest
+
+from toolbelt.accounts import Accounts
+
+
+def account(refuse):
+    accounts = Accounts()
+    accounts.create("ana@example.com", "Ana")
+
+    def check(event, payload):
+        accounts.profile("ana@example.com")
+        if refuse:
+            raise ValueError("refused")
+    accounts.bus.on("account.changing", check)
+    return accounts
+
+
+@pytest.mark.parametrize("cached_before", [False, True])
+def test_a_refused_change_leaves_no_trace(cached_before):
+    accounts = account(refuse=True)
+    if cached_before:
+        accounts.profile("ana@example.com")
+    with pytest.raises(ExceptionGroup):
+        accounts.update("ana@example.com", name="Rude")
+    assert accounts.profile("ana@example.com")["name"] == "Ana"
+    assert accounts.store.get("user:ana@example.com")["name"] == "Ana"
+
+
+def test_an_accepted_change_is_visible_at_once():
+    accounts = account(refuse=False)
+    accounts.profile("ana@example.com")
+    accounts.update("ana@example.com", name="Ana B.")
+    assert accounts.profile("ana@example.com")["name"] == "Ana B."
+'''
+
+[[change]]
+file = "toolbelt/accounts.py"
+good = '''
+        try:
+            with self.store.transaction():
+                current = self.store.get(key)
+                if current is None:
+                    raise AccountError("no such account")
+                self.store.set(key, {**current, **changes})
+                self.bus.emit("account.changing", {"email": email, **changes})
+        finally:
+            self.cache.discard(key)  # also after a veto: a handler may have read, and so cached, the unsaved change
+'''
+bad = '''
+        with self.store.transaction():
+            current = self.store.get(key)
+            if current is None:
+                raise AccountError("no such account")
+            self.store.set(key, {**current, **changes})
+            self.bus.emit("account.changing", {"email": email, **changes})
+        self.cache.discard(key)
+'''
+
+[[alternative]]
+old = '''
+            self.bus.emit("account.changing", {"email": email, **changes})
+        self.cache.discard(key)
+'''
+new = '''
+            try:
+                self.bus.emit("account.changing", {"email": email, **changes})
+            finally:
+                self.cache.discard(key)
+'''
+
+[[wrong]]
+old = '''
+        with self.store.transaction():
+            current = self.store.get(key)
+'''
+new = '''
+        self.cache.discard(key)
+        with self.store.transaction():
+            current = self.store.get(key)
+'''

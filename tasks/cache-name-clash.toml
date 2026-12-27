@@ -1,0 +1,50 @@
+title = "Two cached functions return each other's results"
+issue = '''
+Two plugins share one `Cache`. Each plugin has its own function called `load(customer)` and wraps it with
+`cache.memoize`. After plugin A has loaded customer 7, plugin B receives A's data for customer 7.
+'''
+hidden = '''
+from toolbelt.cache import Cache
+
+
+def plugin(name):
+    def load(customer):
+        return f"{name}{customer}"
+    return load
+
+
+def test_functions_with_the_same_name_are_kept_apart():
+    cache = Cache(size=100, ttl=10)
+    a, b = cache.memoize(plugin("a")), cache.memoize(plugin("b"))
+    assert [a(7), b(7), a(7), b(7)] == ["a7", "b7", "a7", "b7"]
+
+
+def test_results_are_still_cached():
+    calls = []
+
+    def load(n):
+        calls.append(n)
+        return n
+    cached = Cache(size=100, ttl=10).memoize(load)
+    assert [cached(1), cached(1), cached(n=2), cached(n=2)] == [1, 1, 2, 2] and calls == [1, 2]
+    assert cached.__name__ == "load"
+'''
+
+[[change]]
+file = "toolbelt/cache.py"
+good = '''
+            key = (func, args, tuple(sorted(kwargs.items())))
+'''
+bad = '''
+            key = (func.__name__, args, tuple(sorted(kwargs.items())))
+'''
+
+[[alternative]]
+new = '''
+            key = (id(func), args, tuple(sorted(kwargs.items())))
+'''
+
+[[wrong]]
+new = '''
+            key = (func.__module__, func.__qualname__, args, tuple(sorted(kwargs.items())))
+'''

@@ -1,0 +1,46 @@
+title = "free_slots offers time in the middle of a workshop"
+issue = '''
+A workshop runs from 9 to 17 and one participant has a call from 10 to 11. The planner offered the time from 11 to 18:
+
+    free_slots([(9, 17), (10, 11)], 8, 18, 1)
+    # got      [(8, 9), (11, 18)]
+    # expected [(8, 9), (17, 18)]
+'''
+hidden = '''
+from toolbelt.intervals import free_slots, merge, subtract
+
+
+def test_short_meeting_inside_a_long_one():
+    assert free_slots([(9, 17), (10, 11)], 8, 18, 1) == [(8, 9), (17, 18)]
+    assert free_slots([(9, 17), (10, 11), (12, 20)], 8, 22, 1) == [(8, 9), (20, 22)]
+
+
+def test_the_other_functions_agree():
+    assert merge([(1, 9), (2, 3), (4, 5), (9, 10), (12, 13)]) == [(1, 10), (12, 13)]
+    assert subtract([(0, 10)], [(1, 8), (2, 3)]) == [(0, 1), (8, 10)]
+    assert subtract([(0, 10), (2, 3)], [(4, 5)]) == [(0, 4), (5, 10)]
+'''
+
+[[change]]
+file = "toolbelt/intervals.py"
+good = '''
+            out[-1] = (out[-1][0], max(out[-1][1], end))
+'''
+bad = '''
+            out[-1] = (out[-1][0], end)
+'''
+
+[[alternative]]
+new = '''
+            if end > out[-1][1]:
+                out[-1] = (out[-1][0], end)
+'''
+
+[[wrong]]
+old = '''
+    return [(a, b) for a, b in subtract([(start, end)], busy) if b - a >= minimum]
+'''
+new = '''
+    busy = [s for s in busy if not any(o != s and o[0] <= s[0] and s[1] <= o[1] for o in busy)]
+    return [(a, b) for a, b in subtract([(start, end)], busy) if b - a >= minimum]
+'''
