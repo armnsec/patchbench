@@ -328,3 +328,496 @@ path: toolbelt/cron.py
 changed. The existing tests pass.
 ````
 </details>
+
+## deps-cycle-path: solved
+
+**The cycle error blames packages that are not part of the cycle**
+
+`api` needs `db`, `db` needs `cache` and `cache` needs `db`. The error message is
+
+    CycleError: api -> db -> cache -> api
+
+but `cache` does not need `api` at all. We spent an hour looking at the wrong package. The error, and its `cycle`
+attribute, should only name packages that really need each other.
+
+**edit_file**
+````
+new:
+def _find_cycle(needs, stuck):
+    name, path = min(stuck), []
+    while name not in path:
+        path.append(name)
+        name = min(needs[name] & stuck)
+    return path[path.index(name):]
+old:
+def _find_cycle(needs, stuck):
+    name, path = min(stuck), []
+    while name not in path:
+        path.append(name)
+        name = min(needs[name] & stuck)
+    return path
+path: toolbelt/deps.py
+````
+
+<details><summary>result</summary>
+
+````
+changed. The existing tests pass.
+````
+</details>
+
+## deps-duplicate: solved
+
+**ValueError when a package lists the same dependency twice**
+
+One of our packages lists "db" twice, once directly and once through a merge mistake:
+
+    install_order({"app": ["db", "db"], "db": []})
+
+This ends in `ValueError: min() iterable argument is empty`. The duplicate is harmless and should have no effect.
+
+**edit_file**
+````
+new:
+for name, deps in needs.items():
+        missing[name] = len(deps)
+        for dep in deps:
+old:
+for name, deps in needs.items():
+        missing[name] = len(graph[name])
+        for dep in deps:
+path: toolbelt/deps.py
+````
+
+<details><summary>result</summary>
+
+````
+changed. The existing tests pass.
+````
+</details>
+
+## events-once-twice: solved
+
+**A handler registered with once() ran twice**
+
+`bus.once("stock.low", order_goods)` ordered the goods twice. Another handler with a higher priority reacts to the first
+"stock.low" by emitting "stock.low" again with more details. After that `order_goods` ran for the second event and then
+also for the first one.
+
+**edit_file**
+````
+new:
+def once(self, topic, handler, priority=0):
+        """Like `on`, but the handler runs a single time, also if it or another handler emits the same event again."""
+        state = {"done": False}
+
+        def run(event, payload):
+            if state["done"]:
+                return
+            state["done"] = True
+            off()
+            handler(event, payload)
+        off = self.on(topic, run, priority)
+        return off
+old:
+def once(self, topic, handler, priority=0):
+        """Like `on`, but the handler runs a single time, also if it or another handler emits the same event again."""
+        def run(event, payload):
+            off()
+            handler(event, payload)
+        off = self.on(topic, run, priority)
+        return off
+path: toolbelt/events.py
+````
+
+<details><summary>result</summary>
+
+````
+changed. The existing tests pass.
+````
+</details>
+
+## events-skipped-handler: solved
+
+**A handler is skipped when the one before it removes itself**
+
+For "user.created" we register a welcome mail with `bus.once(...)` and after it an audit handler with `bus.on(...)`. The
+audit log misses the very first user. From the second user on it is complete.
+
+**edit_file**
+````
+new:
+errors = []
+        for _, _, topic, handler in list(self._handlers):
+old:
+errors = []
+        for _, _, topic, handler in self._handlers:
+path: toolbelt/events.py
+````
+
+<details><summary>result</summary>
+
+````
+changed. The existing tests pass.
+````
+</details>
+
+## intervals-lost-meeting: solved
+
+**free_slots offers time in the middle of a workshop**
+
+A workshop runs from 9 to 17 and one participant has a call from 10 to 11. The planner offered the time from 11 to 18:
+
+    free_slots([(9, 17), (10, 11)], 8, 18, 1)
+    # got      [(8, 9), (11, 18)]
+    # expected [(8, 9), (17, 18)]
+
+**edit_file**
+````
+new: out[-1] = (out[-1][0], max(out[-1][1], end))
+old: out[-1] = (out[-1][0], end)
+path: toolbelt/intervals.py
+````
+
+<details><summary>result</summary>
+
+````
+changed. The existing tests pass.
+````
+</details>
+
+## jsonpatch-round-trip: not solved
+
+**apply(old, diff(old, new)) does not always give new**
+
+We generated random documents and checked that `apply(old, diff(old, new)) == new`. Most of them pass. Two that do not:
+
+    old, new = {"items": [1, 2, 3, 4]}, {"items": [1]}      # PatchError: bad list position '3'
+    old, new = {}, {"~1": "tilde one"}                      # gives {"/": "tilde one"}
+
+**edit_file**
+````
+new:
+if type(old) is type(new) is list:
+        ops = []
+        for i in range(min(len(old), len(new))):
+            ops += diff(old[i], new[i], f"{path}/{i}")
+        if len(new) < len(old):
+            ops += [{"op": "remove", "path": f"{path}/{i}"} for i in range(len(new), len(old), -1)]
+        else:
+            ops += [{"op": "add", "path": f"{path}/-", "value": v} for v in new[len(old):]]
+        return ops
+old:
+if type(old) is type(new) is list:
+        common = min(len(old), len(new))
+        ops = [op for i in range(common) for op in diff(old[i], new[i], f"{path}/{i}")]
+        ops += [{"op": "remove", "path": f"{path}/{i}"} for i in range(common, len(old))]
+        return ops + [{"op": "add", "path": f"{path}/-", "value": v} for v in new[common:]]
+path: toolbelt/jsonpatch.py
+````
+
+<details><summary>result</summary>
+
+````
+changed. The existing tests pass.
+````
+</details>
+
+Failed tests: test_jsonpatch_same_and_shorter, test_random_documents_survive_the_round_trip, test_the_two_reported_documents
+
+## jsonpatch-true-vs-one: solved
+
+**A setting changed from 1 to true is not synchronised**
+
+We send `diff(old, new)` to other machines. When somebody changes `"retries": 1` to `"retries": true`, the patch is
+empty and the other machines keep the 1. In JSON those are different values. The same happens with 0 and false.
+
+**edit_file**
+````
+new:
+if type(old) is not type(new) or old != new:
+        return [{"op": "replace", "path": path, "value": new}]
+    return []
+old: return [] if old == new else [{"op": "replace", "path": path, "value": new}]
+path: toolbelt/jsonpatch.py
+````
+
+<details><summary>result</summary>
+
+````
+changed. The existing tests pass.
+````
+</details>
+
+## kvstore-inner-rollback: solved
+
+**One bad row destroys the whole import**
+
+Our import runs in one transaction, and every row in a transaction of its own, so that bad rows can be skipped:
+
+    with store.transaction():
+        for row in rows:
+            try:
+                with store.transaction():
+                    save(row)          # may raise ValueError
+            except ValueError:
+                continue
+
+With one bad row the import ends in `sqlite3.OperationalError: no such savepoint: level_0`, and the good rows before
+it are gone. Without bad rows everything works.
+
+**edit_file**
+````
+new:
+name = f"level_{self.depth}"
+        self.db.execute(f"SAVEPOINT {name}")
+        self.depth += 1
+        try:
+            yield self
+            self.db.execute(f"RELEASE {name}")
+        except BaseException:
+            self.db.execute(f"ROLLBACK TO {name}")
+            self.db.execute(f"RELEASE {name}")
+            raise
+        finally:
+            self.depth -= 1
+old:
+name = f"level_{self.depth}"
+        self.db.execute(f"SAVEPOINT {name}")
+        self.depth += 1
+        try:
+            yield self
+            self.db.execute(f"RELEASE {name}")
+        except BaseException:
+            self.db.execute("ROLLBACK")
+            raise
+        finally:
+            self.depth -= 1
+path: toolbelt/kvstore.py
+````
+
+<details><summary>result</summary>
+
+````
+changed. The existing tests pass.
+````
+</details>
+
+## kvstore-prefix: not solved
+
+**delete_prefix deletes the data of other customers**
+
+We called `store.delete_prefix("user_1:")` to remove one customer. It also removed every key of the customer "userA1".
+`scan("user_1:")` lists those keys too. Both functions promise to look for keys that start with exactly the given text.
+
+**edit_file**
+````
+new:
+@staticmethod
+    def _starts_with(prefix):
+        return prefix.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+old:
+@staticmethod
+    def _starts_with(prefix):
+        return prefix + "%"
+path: toolbelt/kvstore.py
+````
+
+<details><summary>result</summary>
+
+````
+changed. The existing tests pass.
+````
+</details>
+
+Failed tests: test_prefixes_are_taken_literally[50%], test_prefixes_are_taken_literally[USER_1:], test_prefixes_are_taken_literally[back\\\\], test_prefixes_are_taken_literally[user_1:]
+
+## money-refund-split: not solved
+
+**A refund is not split like the charge it belongs to**
+
+A charge of 100 cents for three people is split into 34, 33 and 33. When we refund it, `Money(-100, "USD").split([1, 1, 1])`
+gives -33, -33 and -34. After a full refund the first person still owes one cent and the third got one too many.
+
+A refund has to be the exact mirror image of the charge, for all weights.
+
+**edit_file**
+````
+new:
+exact = [divmod(self.units * w, total) for w in weights]
+        parts = [whole for whole, _ in exact]
+        left = self.units - sum(parts)
+        order = sorted(range(len(parts)), key=lambda i: (-exact[i][1], i))
+        for i in order[:left]:
+            parts[i] += 1
+        for i in order[:left]:
+            parts[i] -= 1
+old:
+exact = [divmod(self.units * w, total) for w in weights]
+        parts = [whole for whole, _ in exact]
+        left = self.units - sum(parts)
+        for i in sorted(range(len(parts)), key=lambda i: -exact[i][1])[:left]:
+            parts[i] += 1
+path: toolbelt/money.py
+````
+
+<details><summary>result</summary>
+
+````
+changed. The existing tests FAIL:
+......F..........                                                        [100%]
+=================================== FAILURES ===================================
+__________________________________ test_money __________________________________
+tests/test_toolbelt.py:80: in test_money
+    assert Money(100, "USD").split([1, 1, 1]) == [Money(34, "USD"), Money(33, "USD"), Money(33, "USD")]
+E   AssertionError: assert [Money(units=...rrency='USD')] == [Money(units=...rrency='USD')]
+E     
+E     At index 0 diff: Money(units=33, currency='USD') != Money(units=34, currency='USD')
+E     Use -v to get more diff
+=========================== short test summary info ============================
+FAILED tests/test_toolbelt.py::test_money - AssertionError: assert [Money(uni...
+1 failed, 16 passed
+````
+</details>
+
+Failed tests: test_charges_are_unchanged, test_money, test_refund_mirrors_the_charge
+
+## money-tax-cent: solved
+
+**Tax is off by one cent for some prices**
+
+Our accountant found that `Money(180, "GBP").percent(17.5)` gives 0.31 GBP. The exact value is 31.5 pence, and with
+"round half to even" that has to be 0.32. 3.40 GBP is wrong as well (59 instead of 60 pence). Most prices are right.
+
+**edit_file**
+````
+new: return Money(round(self.units * rate / 100), self.currency)
+old: return Money(round(self.units * (rate / 100)), self.currency)
+path: toolbelt/money.py
+````
+
+<details><summary>result</summary>
+
+````
+changed. The existing tests pass.
+````
+</details>
+
+## query-not-scope: solved
+
+**NOT swallows the rest of the query**
+
+`NOT archived status:open` should find open documents without the word "archived". It also returns
+`{"title": "archived notes", "status": "closed"}`. It looks as if NOT applied to everything that follows it.
+
+**edit_file**
+````
+new:
+if kind == "NOT":
+            self.take()
+            inner = self.unary()
+            return lambda doc: not inner(doc)
+old:
+if kind == "NOT":
+            self.take()
+            inner = self.both()
+            return lambda doc: not inner(doc)
+path: toolbelt/query.py
+````
+
+<details><summary>result</summary>
+
+````
+changed. The existing tests pass.
+````
+</details>
+
+## ratelimit-polling: solved
+
+**A client that polls often is locked out for ever**
+
+Our limit is one request per second with a burst of 5. A client used up its burst and then tried again every 0.3
+seconds. It never got through again. Another client that waited two seconds between attempts had no problem.
+
+Polling more often must not earn fewer tokens: in the long run each client should get one request per second.
+
+**edit_file**
+````
+new: tokens = min(self.burst, tokens + (now - last) * self.rate)
+old: tokens = min(self.burst, tokens + int((now - last) * self.rate))
+path: toolbelt/ratelimit.py
+````
+
+<details><summary>result</summary>
+
+````
+changed. The existing tests pass.
+````
+</details>
+
+## template-empty-loop: solved
+
+**Page fails when a list is empty**
+
+The cart page works as long as there is something in the cart. For an empty cart rendering stops with
+`TemplateError: 'end' without a block`:
+
+    render("Cart:{% for item in items %} {{ item }}{% end %} Total: 0", {"items": []})
+    # expected "Cart: Total: 0"
+
+**edit_file**
+````
+new:
+elif m := re.fullmatch(r"for\s+([A-Za-z]\w*)\s+in\s+(\S+)", tag):
+            start = at
+            items = _lookup(m[2], context) or []
+            if items:
+                for item in items:
+                    inner, at = _block(parts, start, {**context, m[1]: item}, nested=True)
+                    out += inner
+            else:
+                _, at = _block(parts, start, context, nested=True)
+old:
+elif m := re.fullmatch(r"for\s+([A-Za-z]\w*)\s+in\s+(\S+)", tag):
+            start = at
+            for item in _lookup(m[2], context) or []:
+                inner, at = _block(parts, start, {**context, m[1]: item}, nested=True)
+                out += inner
+path: toolbelt/template.py
+````
+
+<details><summary>result</summary>
+
+````
+changed. The existing tests pass.
+````
+</details>
+
+## template-private-names: solved
+
+**Security: templates can read private attributes**
+
+Customers may edit their mail templates. One of them wrote `{{ user._password_hash }}` and got the hash. Also
+`{{ user.__class__ }}` works. Names that start with an underscore are documented as private.
+
+**edit_file**
+````
+new:
+value = context
+    for part in name.split("."):
+        if part.startswith("_"):
+            raise TemplateError(f"'{part}' is private")
+        if isinstance(value, dict):
+old:
+value = context
+    for part in name.split("."):
+        if isinstance(value, dict):
+path: toolbelt/template.py
+````
+
+<details><summary>result</summary>
+
+````
+changed. The existing tests pass.
+````
+</details>
