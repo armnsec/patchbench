@@ -1,5 +1,7 @@
 # PatchBench
 
+[![tests](https://github.com/armnsec/patchbench/actions/workflows/tests.yml/badge.svg)](https://github.com/armnsec/patchbench/actions/workflows/tests.yml)
+
 How well can an AI agent fix bugs in code it has never seen, and can you trust the number? This repository has three parts:
 
 1. **24 bug-fixing tasks** in `toolbelt`, a small Python library with 14 modules (money, cron, cache, JSON patch, archives, ...)
@@ -25,18 +27,22 @@ flowchart TD
 
 | Model | How | Solved | 95 % interval | Steps | Tokens per task |
 |---|---|---|---|---|---|
+| qwen3.8-27b | one answer, right file handed over | 19 of 24 | 60 % to 91 % | 1 | 1,246 |
+| qwen3.8-27b | the same, only the 9 tasks that the agent did too | 7 of 9 | 45 % to 94 % | 1 | 1,275 |
 | qwen3.8-27b | agent with tools | 7 of 9 | 45 % to 94 % | 5.0 | 18,515 |
-| qwen3.8-27b | one answer, right file handed over | 7 of 9 | 45 % to 94 % | 1 | 1,275 |
 | gpt-oss-20b | agent with tools | 2 of 5 | 12 % to 77 % | 4.6 | 13,309 |
 | gpt-oss-20b | one answer, right file handed over | 0 of 2 | 0 % to 66 % | 1 | 652 |
 
-**These are not all 24 tasks yet.** The free API gives each model about 200,000 tokens a day, and one agent run needs about 18,000. The tasks were run in alphabetical
-order, so nobody picked the easy ones. All 24 tasks are validated and ready. `python -m patchbench report` prints the table for every task.
+**The agent has not done all 24 tasks yet.** The free API gives each model about 200,000 tokens a day, and one agent run needs about 19,000. Its tasks were taken in alphabetical
+order, so nobody picked the easy ones. `python -m patchbench report` prints the table for every task.
 
 What the runs show so far:
 
-- **Tools did not help here.** One answer solves as many tasks as an average of five steps, for a fourteenth of the tokens. Each way solved one task that the
+- **Tools did not help on the 9 tasks that were done both ways.** One answer solves as many as an average of 5 steps, for a fifteenth of the tokens. Each way solved one task that the
   other one missed. The single answer starts with an advantage, because it gets the right file.
+- **A single answer cannot try its fix.** Three of its 5 failures would have shown up by running the code once. In `kvstore-prefix` it puts a backslash before `%` and `_`, which looks right, but SQLite ignores
+  that without `ESCAPE`, so the search finds nothing. In `jsonpatch-round-trip` it counts down through a range that is empty. In `money-refund-split` it adds a cent and takes it away again. The agent has
+  not reached these tasks yet, so whether it does better there is open.
 - **A wrong reproduction is worse than none.** In `accounts-empty-cache` the agent wrote a script to reproduce the bug, but its script never let the second object
   remember the old value. Everything looked fine, so the agent searched in another file until its six steps were used up. The single answer read the code and
   found the cause at once.
