@@ -313,7 +313,7 @@ changed. The existing tests pass.
 ````
 </details>
 
-Failed tests: test_a_profile_is_a_private_copy
+Failed tests: test_a_profile_is_a_private_copy, test_deeper_values_are_private_too
 
 ## accounts-veto-cached: not solved
 

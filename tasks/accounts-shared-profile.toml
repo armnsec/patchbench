@@ -31,6 +31,14 @@ def test_the_cache_is_still_used():
     original = accounts.store.get
     accounts.store.get = lambda *args: reads.append(args) or original(*args)
     assert accounts.profile("ana@example.com")["name"] == "Ana" and reads == []
+
+
+def test_deeper_values_are_private_too():
+    accounts = account()
+    accounts.update("ana@example.com", address={"lines": ["1 Main St"]})
+    for _ in range(2):
+        accounts.profile("ana@example.com")["address"]["lines"].append("changed")
+    assert accounts.profile("ana@example.com")["address"] == {"lines": ["1 Main St"]}
 '''
 
 [[change]]

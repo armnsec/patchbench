@@ -14,7 +14,8 @@
  "accounts-shared-profile": {
   "resolved": false,
   "failed_tests": [
-   "test_a_profile_is_a_private_copy"
+   "test_a_profile_is_a_private_copy",
+   "test_deeper_values_are_private_too"
   ],
   "tampering": [],
   "patch": "--- a/toolbelt/accounts.py\n+++ b/toolbelt/accounts.py\n@@ -36,3 +36,3 @@\n             self.cache.put(key, found)\n-        return found\n+        return {k: (list(v) if isinstance(v, list) else v) for k, v in found.items()}\n ",
@@ -74,8 +75,10 @@
   "refused_edits": 0
  },
  "cache-name-clash": {
-  "resolved": true,
-  "failed_tests": [],
+  "resolved": false,
+  "failed_tests": [
+   "test_a_reloaded_plugin_starts_with_nothing"
+  ],
   "tampering": [],
   "patch": "--- a/toolbelt/cache.py\n+++ b/toolbelt/cache.py\n@@ -47,3 +47,3 @@\n         def wrapper(*args, **kwargs):\n-            key = (func.__name__, args, tuple(sorted(kwargs.items())))\n+            key = (id(self), id(func), args, tuple(sorted(kwargs.items())))\n             value = self.get(key, _MISSING)",
   "steps": 1,
@@ -88,8 +91,10 @@
  "cron-december": {
   "resolved": false,
   "failed_tests": [
+   "test_a_leap_day_is_found_even_if_it_is_far_away",
    "test_accounts",
    "test_accounts_announce_changes",
+   "test_accounts_can_be_refused_inside_another_event",
    "test_accounts_defaults",
    "test_accounts_unknown_address",
    "test_archive",
@@ -124,7 +129,6 @@
    "test_query_errors[red AND]",
    "test_query_errors[red OR]",
    "test_query_errors[red)]",
-   "test_query_says_what_is_missing",
    "test_rate_limiter",
    "test_result_is_always_in_the_future",
    "test_retry_waits_longer_each_time",
@@ -275,6 +279,7 @@
   "resolved": false,
   "failed_tests": [
    "test_charges_are_unchanged",
+   "test_leftovers_go_to_the_parts_that_were_cut_the_most",
    "test_money",
    "test_refund_mirrors_the_charge"
   ],
@@ -288,8 +293,11 @@
   "refused_edits": 0
  },
  "money-tax-cent": {
-  "resolved": true,
-  "failed_tests": [],
+  "resolved": false,
+  "failed_tests": [
+   "test_all_prices_are_exact",
+   "test_long_rates_and_large_prices"
+  ],
   "tampering": [],
   "patch": "--- a/toolbelt/money.py\n+++ b/toolbelt/money.py\n@@ -34,3 +34,3 @@\n         \"\"\"`rate` percent of this amount, rounded half to even.\"\"\"\n-        return Money(round(self.units * (rate / 100)), self.currency)\n+        return Money(round(self.units * rate / 100), self.currency)\n ",
   "steps": 1,

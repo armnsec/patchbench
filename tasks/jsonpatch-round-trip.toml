@@ -7,6 +7,7 @@ We generated random documents and checked that `apply(old, diff(old, new)) == ne
 '''
 hidden = '''
 import copy
+import json
 import random
 
 import pytest
@@ -33,7 +34,7 @@ def test_random_documents_survive_the_round_trip():
     for _ in range(3000):
         old, new = document(rng), document(rng)
         before = copy.deepcopy(old)
-        assert repr(apply(old, diff(old, new))) is not None and apply(old, diff(old, new)) == new and old == before
+        assert json.dumps(apply(old, diff(old, new)), sort_keys=True) == json.dumps(new, sort_keys=True) and old == before  # as text, because 1 == True
 
 
 def test_paths_follow_the_standard():

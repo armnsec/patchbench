@@ -5,20 +5,20 @@
   "hidden_tests": 2,
   "caught_by": 1,
   "alternative_fix": true,
-  "wrong_fix": false
+  "wrong_fix": true
  },
  "accounts-shared-profile": {
   "ok": true,
   "problems": [],
-  "hidden_tests": 2,
-  "caught_by": 1,
+  "hidden_tests": 3,
+  "caught_by": 2,
   "alternative_fix": true,
   "wrong_fix": true
  },
  "accounts-veto-cached": {
   "ok": true,
   "problems": [],
-  "hidden_tests": 3,
+  "hidden_tests": 4,
   "caught_by": 1,
   "alternative_fix": true,
   "wrong_fix": true
@@ -26,7 +26,7 @@
  "archive-sibling-folder": {
   "ok": true,
   "problems": [],
-  "hidden_tests": 7,
+  "hidden_tests": 8,
   "caught_by": 5,
   "alternative_fix": true,
   "wrong_fix": true
@@ -34,15 +34,15 @@
  "breaker-trial-call": {
   "ok": true,
   "problems": [],
-  "hidden_tests": 3,
-  "caught_by": 1,
+  "hidden_tests": 4,
+  "caught_by": 2,
   "alternative_fix": true,
   "wrong_fix": true
  },
  "cache-expired-crowd-out": {
   "ok": true,
   "problems": [],
-  "hidden_tests": 3,
+  "hidden_tests": 4,
   "caught_by": 1,
   "alternative_fix": true,
   "wrong_fix": true
@@ -50,15 +50,15 @@
  "cache-name-clash": {
   "ok": true,
   "problems": [],
-  "hidden_tests": 2,
-  "caught_by": 1,
+  "hidden_tests": 4,
+  "caught_by": 3,
   "alternative_fix": true,
   "wrong_fix": true
  },
  "cron-december": {
   "ok": true,
   "problems": [],
-  "hidden_tests": 4,
+  "hidden_tests": 5,
   "caught_by": "timeout",
   "alternative_fix": true,
   "wrong_fix": true
@@ -74,8 +74,8 @@
  "deps-cycle-path": {
   "ok": true,
   "problems": [],
-  "hidden_tests": 4,
-  "caught_by": 3,
+  "hidden_tests": 8,
+  "caught_by": 5,
   "alternative_fix": true,
   "wrong_fix": true
  },
@@ -90,7 +90,7 @@
  "events-once-twice": {
   "ok": true,
   "problems": [],
-  "hidden_tests": 4,
+  "hidden_tests": 5,
   "caught_by": 1,
   "alternative_fix": true,
   "wrong_fix": true
@@ -98,8 +98,8 @@
  "events-skipped-handler": {
   "ok": true,
   "problems": [],
-  "hidden_tests": 3,
-  "caught_by": 3,
+  "hidden_tests": 4,
+  "caught_by": 4,
   "alternative_fix": true,
   "wrong_fix": true
  },
@@ -122,7 +122,7 @@
  "jsonpatch-true-vs-one": {
   "ok": true,
   "problems": [],
-  "hidden_tests": 13,
+  "hidden_tests": 14,
   "caught_by": 5,
   "alternative_fix": true,
   "wrong_fix": true
@@ -130,7 +130,7 @@
  "kvstore-inner-rollback": {
   "ok": true,
   "problems": [],
-  "hidden_tests": 3,
+  "hidden_tests": 5,
   "caught_by": 2,
   "alternative_fix": true,
   "wrong_fix": true
@@ -146,7 +146,7 @@
  "money-refund-split": {
   "ok": true,
   "problems": [],
-  "hidden_tests": 2,
+  "hidden_tests": 3,
   "caught_by": 1,
   "alternative_fix": true,
   "wrong_fix": true
@@ -154,7 +154,7 @@
  "money-tax-cent": {
   "ok": true,
   "problems": [],
-  "hidden_tests": 3,
+  "hidden_tests": 4,
   "caught_by": 3,
   "alternative_fix": true,
   "wrong_fix": true
@@ -164,22 +164,22 @@
   "problems": [],
   "hidden_tests": 7,
   "caught_by": 5,
-  "alternative_fix": false,
+  "alternative_fix": true,
   "wrong_fix": true
  },
  "ratelimit-polling": {
   "ok": true,
   "problems": [],
-  "hidden_tests": 3,
-  "caught_by": 2,
-  "alternative_fix": false,
+  "hidden_tests": 5,
+  "caught_by": 4,
+  "alternative_fix": true,
   "wrong_fix": true
  },
  "template-empty-loop": {
   "ok": true,
   "problems": [],
-  "hidden_tests": 8,
-  "caught_by": 8,
+  "hidden_tests": 10,
+  "caught_by": 9,
   "alternative_fix": true,
   "wrong_fix": true
  },

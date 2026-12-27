@@ -6,6 +6,8 @@ seconds. It never got through again. Another client that waited two seconds betw
 Polling more often must not earn fewer tokens: in the long run each client should get one request per second.
 '''
 hidden = '''
+import pytest
+
 from toolbelt.ratelimit import RateLimiter
 
 
@@ -16,9 +18,9 @@ class Clock:
         return self.now
 
 
-def empty():
+def empty(rate=1):
     clock = Clock()
-    limiter = RateLimiter(rate=1, burst=5, clock=clock)
+    limiter = RateLimiter(rate=rate, burst=5, clock=clock)
     assert all(limiter.allow("k") for _ in range(5)) and not limiter.allow("k")
     return limiter, clock
 
@@ -44,6 +46,16 @@ def test_idle_clients_never_save_more_than_the_burst():
     limiter, clock = empty()
     clock.now = 1000
     assert [limiter.allow("k") for _ in range(6)] == [True] * 5 + [False]
+
+
+@pytest.mark.parametrize("rate", [2, 0.5])
+def test_other_rates_count_seconds_and_tokens_correctly(rate):
+    limiter, clock = empty(rate)
+    granted = 0
+    for n in range(1, 257):
+        clock.now = n * 0.375 / rate
+        granted += limiter.allow("k")
+    assert granted == 96
 '''
 
 [[change]]
@@ -62,4 +74,9 @@ new = '''
             self._buckets.setdefault(key, (tokens, last))
             return tokens
         tokens = min(self.burst, tokens + gained)
+'''
+
+[[alternative]]
+new = '''
+        tokens = min(self.burst, (tokens / self.rate + now - last) * self.rate)
 '''

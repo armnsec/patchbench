@@ -8,7 +8,7 @@ import pytest
 
 from toolbelt.kvstore import KVStore
 
-KEYS = ["user_1:a", "userA1:a", "USER_1:a", "50%:x", "500:x", "a*b", "aXb", "a?b", "[x]1", "x1", "back\\\\slash"]
+KEYS = ["user_1:a", "userA1:a", "USER_1:a", "50%:x", "500:x", "a*b", "aXb", "a?b", "[x]1", "x1", "x\U0001F600", "back\\\\slash"]
 
 
 @pytest.mark.parametrize("prefix", ["user_1:", "USER_1:", "50%", "a*", "a?", "[x]", "x", "back\\\\", "", "nothing"])

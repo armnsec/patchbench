@@ -32,6 +32,11 @@ def test_result_is_always_in_the_future():
 def test_impossible_date_raises():
     with pytest.raises(ValueError):
         Cron("0 0 30 2 *").next_after(datetime(2026, 12, 1))
+
+
+def test_a_leap_day_is_found_even_if_it_is_far_away():
+    assert Cron("0 0 29 2 *").next_after(datetime(2026, 12, 5)) == datetime(2028, 2, 29)
+    assert Cron("0 0 29 2 *").next_after(datetime(2096, 12, 5)) == datetime(2104, 2, 29)
 '''
 
 [[change]]

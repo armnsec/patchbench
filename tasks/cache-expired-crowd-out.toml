@@ -49,6 +49,17 @@ def test_replacing_an_entry_evicts_nothing():
     cache.put("token", 5)
     clock.now = 60
     assert cache.get("config") == 1 and cache.get("token") == 5
+
+
+def test_never_more_live_entries_than_the_size():
+    clock = Clock()
+    cache = Cache(size=2, ttl=100, clock=clock)
+    cache.put("token", 1, ttl=1)
+    cache.put("config", 1)
+    clock.now = 60
+    cache.put("a", 1)
+    cache.put("b", 1)
+    assert len(cache) == 2 and cache.get("config") is None
 '''
 
 [[change]]

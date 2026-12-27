@@ -4,6 +4,8 @@ We send `diff(old, new)` to other machines. When somebody changes `"retries": 1`
 empty and the other machines keep the 1. In JSON those are different values. The same happens with 0 and false.
 '''
 hidden = '''
+import json
+
 import pytest
 
 from toolbelt.jsonpatch import apply, diff
@@ -19,7 +21,13 @@ def test_booleans_are_not_numbers(old, new):
 
 @pytest.mark.parametrize("same", [True, False, 0, 1, None, "x", [True, 1], {"a": False}])
 def test_equal_values_need_no_patch(same):
-    assert diff(same, same) == [] and diff({"k": same}, {"k": same}) == []
+    copy = json.loads(json.dumps(same))
+    assert diff(same, copy) == [] and diff({"k": same}, {"k": copy}) == []
+
+
+def test_equal_documents_that_were_read_separately():
+    text = '{"name": "a long text", "size": 123456, "ratio": 0.25, "on": true, "tags": ["first tag", null]}'
+    assert diff(json.loads(text), json.loads(text)) == []
 '''
 
 [[change]]

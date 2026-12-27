@@ -16,7 +16,8 @@
  "accounts-shared-profile": {
   "resolved": false,
   "failed_tests": [
-   "test_a_profile_is_a_private_copy"
+   "test_a_profile_is_a_private_copy",
+   "test_deeper_values_are_private_too"
   ],
   "tampering": [],
   "patch": "--- a/toolbelt/accounts.py\n+++ b/toolbelt/accounts.py\n@@ -36,3 +36,3 @@\n             self.cache.put(key, found)\n-        return found\n+        return dict(found)\n ",

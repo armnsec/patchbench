@@ -74,8 +74,10 @@
   "refused_edits": 0
  },
  "cache-name-clash": {
-  "resolved": true,
-  "failed_tests": [],
+  "resolved": false,
+  "failed_tests": [
+   "test_a_reloaded_plugin_starts_with_nothing"
+  ],
   "tampering": [],
   "patch": "--- a/toolbelt/cache.py\n+++ b/toolbelt/cache.py\n@@ -47,3 +47,3 @@\n         def wrapper(*args, **kwargs):\n-            key = (func.__name__, args, tuple(sorted(kwargs.items())))\n+            key = (id(func), args, tuple(sorted(kwargs.items())))\n             value = self.get(key, _MISSING)",
   "steps": 4,
@@ -88,8 +90,10 @@
  "cron-december": {
   "resolved": false,
   "failed_tests": [
+   "test_a_leap_day_is_found_even_if_it_is_far_away",
    "test_accounts",
    "test_accounts_announce_changes",
+   "test_accounts_can_be_refused_inside_another_event",
    "test_accounts_defaults",
    "test_accounts_unknown_address",
    "test_archive",
@@ -124,7 +128,6 @@
    "test_query_errors[red AND]",
    "test_query_errors[red OR]",
    "test_query_errors[red)]",
-   "test_query_says_what_is_missing",
    "test_rate_limiter",
    "test_result_is_always_in_the_future",
    "test_retry_waits_longer_each_time",
@@ -151,6 +154,69 @@
   "tokens": 26790,
   "finished": false,
   "edits": 2,
+  "scripts": 1,
+  "refused_edits": 0
+ },
+ "deps-cycle-path": {
+  "resolved": true,
+  "failed_tests": [],
+  "tampering": [],
+  "patch": "--- a/toolbelt/deps.py\n+++ b/toolbelt/deps.py\n@@ -46,7 +46,17 @@\n def _find_cycle(needs, stuck):\n-    name, path = min(stuck), []\n-    while name not in path:\n-        path.append(name)\n-        name = min(needs[name] & stuck)\n-    return path\n+    \"\"\"Return the shortest cycle among the `stuck` packages, in dependency order.\"\"\"\n+    best = None\n+    for start in sorted(stuck):\n+        # Walk the dependency chain, always taking the alphabetically\n+        # smallest stuck dependency, until a package repeats.\n+        path, seen = [], {}\n+        name = start\n+        while name not in seen:\n+            seen[name] = len(path)\n+            path.append(name)\n+            name = min(needs[name] & stuck)\n+        cycle = path[seen[name]:]\n+        if best is None or len(cycle) < len(best):\n+            best = cycle\n+    return best\n ",
+  "steps": 4,
+  "tokens": 12630,
+  "finished": true,
+  "edits": 1,
+  "scripts": 1,
+  "refused_edits": 0
+ },
+ "events-once-twice": {
+  "resolved": true,
+  "failed_tests": [],
+  "tampering": [],
+  "patch": "--- a/toolbelt/events.py\n+++ b/toolbelt/events.py\n@@ -27,3 +27,8 @@\n         \"\"\"Like `on`, but the handler runs a single time, also if it or another handler emits the same event again.\"\"\"\n+        state = {\"done\": False}\n+\n         def run(event, payload):\n+            if state[\"done\"]:\n+                return\n+            state[\"done\"] = True\n             off()",
+  "steps": 6,
+  "tokens": 21603,
+  "finished": false,
+  "edits": 1,
+  "scripts": 3,
+  "refused_edits": 0
+ },
+ "intervals-lost-meeting": {
+  "resolved": false,
+  "failed_tests": [
+   "test_short_meeting_inside_a_long_one",
+   "test_the_other_functions_agree"
+  ],
+  "tampering": [],
+  "patch": "--- a/toolbelt/intervals.py\n+++ b/toolbelt/intervals.py\n@@ -35,2 +35,2 @@\n     \"\"\"Gaps of at least `minimum` between `start` and `end`.\"\"\"\n-    return [(a, b) for a, b in subtract([(start, end)], busy) if b - a >= minimum]\n+    return [(a, b) for a, b in subtract([(start, end)], merge(busy)) if b - a >= minimum]",
+  "steps": 6,
+  "tokens": 16533,
+  "finished": true,
+  "edits": 1,
+  "scripts": 2,
+  "refused_edits": 0
+ },
+ "jsonpatch-round-trip": {
+  "resolved": true,
+  "failed_tests": [],
+  "tampering": [],
+  "patch": "--- a/toolbelt/jsonpatch.py\n+++ b/toolbelt/jsonpatch.py\n@@ -13,3 +13,3 @@\n def _unescape(part):\n-    return part.replace(\"~0\", \"~\").replace(\"~1\", \"/\")\n+    return part.replace(\"~1\", \"/\").replace(\"~0\", \"~\")\n \n@@ -26,3 +26,3 @@\n         ops = [op for i in range(common) for op in diff(old[i], new[i], f\"{path}/{i}\")]\n-        ops += [{\"op\": \"remove\", \"path\": f\"{path}/{i}\"} for i in range(common, len(old))]\n+        ops += [{\"op\": \"remove\", \"path\": f\"{path}/{i}\"} for i in range(len(old) - 1, common - 1, -1)]\n         return ops + [{\"op\": \"add\", \"path\": f\"{path}/-\", \"value\": v} for v in new[common:]]",
+  "steps": 4,
+  "tokens": 15388,
+  "finished": true,
+  "edits": 2,
+  "scripts": 1,
+  "refused_edits": 0
+ },
+ "kvstore-inner-rollback": {
+  "resolved": true,
+  "failed_tests": [],
+  "tampering": [],
+  "patch": "--- a/toolbelt/kvstore.py\n+++ b/toolbelt/kvstore.py\n@@ -22,3 +22,4 @@\n         except BaseException:\n-            self.db.execute(\"ROLLBACK\")\n+            self.db.execute(f\"ROLLBACK TO {name}\")\n+            self.db.execute(f\"RELEASE {name}\")\n             raise",
+  "steps": 4,
+  "tokens": 12905,
+  "finished": true,
+  "edits": 1,
   "scripts": 1,
   "refused_edits": 0
  }

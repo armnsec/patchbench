@@ -2,7 +2,6 @@
 import argparse
 import json
 import time
-from pathlib import Path
 
 from . import check, score
 from .agent import solve
@@ -41,9 +40,11 @@ def run(args, tasks):
     print(f"{sum(r['resolved'] for r in out.values())} of {len(out)} solved")
     if model.changed:
         print(f"careful: {len(model.changed)} saved replies answer a different question than the one asked now: {model.changed[:3]}")
+    if model.unmarked:
+        print(f"{model.unmarked} of the replies used are older than the fingerprints: a changed question would go unnoticed there")
     if not args.tasks:
         (ROOT / "transcripts").mkdir(exist_ok=True)
-        (ROOT / "transcripts" / f"{name}.md").write_text(f"# {name}\n\n" + "\n".join(texts), encoding="utf-8", newline="\n")
+        (ROOT / "transcripts" / f"{name}.md").write_text(f"# {name}\n\n" + "\n".join(texts), encoding="utf-8", errors="replace", newline="\n")
 
 
 def report():
@@ -52,7 +53,7 @@ def report():
     for name, r in runs.items():
         k, n = sum(x["resolved"] for x in r.values()), len(r)
         low, high = score.wilson(k, n)
-        print(f"| {name} | {k} of {n} ({k / n:.0%}) | {low:.0%} to {high:.0%} | {sum(x['steps'] for x in r.values()) / n:.1f} | {sum(x['tokens'] for x in r.values()) / n:,.0f} |")
+        print(f"| {name} | {k} of {n} ({k / n:.0%}) | {low:.0%} to {high:.0%} | {sum(x['steps'] for x in r.values()) / n:.1f} | {sum(x['tokens'] for x in r.values()) / (sum(x['tokens'] > 0 for x in r.values()) or 1):,.0f} |")
     names = sorted({t for r in runs.values() for t in r})
     print("\n| Task | " + " | ".join(runs) + " |\n|---" + "|---" * len(runs) + "|")
     for t in names:

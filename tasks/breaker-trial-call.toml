@@ -62,6 +62,21 @@ def test_errors_must_be_in_a_row():
         with pytest.raises(OSError):
             breaker.call(broken)
         assert breaker.call(lambda: 1) == 1
+
+
+def test_the_pause_starts_when_the_trial_has_failed():
+    breaker, clock = opened()
+
+    def slow():
+        clock.now += 40  # longer than the cooldown
+        raise OSError("timeout")
+    for start in (30, 500):
+        clock.now = start
+        with pytest.raises(OSError):
+            breaker.call(slow)
+        clock.now += 29
+        with pytest.raises(CircuitOpen):
+            breaker.call(broken)
 '''
 
 [[change]]

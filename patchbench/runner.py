@@ -17,25 +17,41 @@ def tidy(output, folder):
     """Remove what differs from run to run, so that the same patch always gives the same text."""
     output = output.replace("\r\n", "\n").replace(folder, "").replace("\\", "/")
     output = re.sub(r"0x[0-9a-fA-F]{6,}", "0x..", output)
+    output = re.sub(r"(/tmp/tmp)\w{8}", r"\1........", output)  # the random folders of Python's tempfile
     return re.sub(r" in \d+\.\d+s( \([\d:]+\))?", "", output)
 
 
 def outcomes(report):
-    """{test: passed or failed} from the XML report. Missing if Python died before pytest could write it."""
-    if not report.exists():
+    """{test: passed or failed} from the XML report. Empty if Python died, or the disk was full, before pytest could write it."""
+    try:
+        cases = list(ElementTree.parse(report).iter("testcase"))
+    except (OSError, ElementTree.ParseError):
         return {}
-    cases = ElementTree.parse(report).iter("testcase")
-    return {f"{c.get('classname')}::{c.get('name')}": "failed" if c.find("failure") is not None or c.find("error") is not None
-            else "passed" for c in cases}
+    bad = ("failure", "error", "skipped")  # code under test can raise the exception that skips a test
+    return {f"{c.get('classname')}::{c.get('name')}": "failed" if any(c.find(b) is not None for b in bad) else "passed" for c in cases}
+
+
+def marks(root, files):
+    """The test files as they are on the disk now. On Linux no program can set the change time back, so changing and restoring a file shows too."""
+    out = {}
+    for name in files:
+        if name.startswith("tests/"):
+            try:
+                s = (root / name).stat()
+                out[name] = (root / name).read_bytes(), s.st_ino, s.st_ctime_ns, s.st_mtime_ns
+            except OSError:
+                out[name] = None
+    return out
 
 
 def run(base, job):
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
         root = Path(folder).resolve()
-        for name, text in {**base, **job["files"]}.items():
-            path = root / name
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(text, encoding="utf-8", newline="\n")
+        files = {name: text.encode("utf-8", "replace") for name, text in {**base, **job["files"]}.items()}
+        for name, content in files.items():
+            (root / name).parent.mkdir(parents=True, exist_ok=True)
+            (root / name).write_bytes(content)
+        before = marks(root, files)
         report = root / "report.xml"
         command = [sys.executable, *job["python"]] if "python" in job else [
             sys.executable, "-m", "pytest", "-q", "--tb=short", "-p", "no:cacheprovider", f"--junitxml={report}", *job["tests"]]
@@ -49,7 +65,9 @@ def run(base, job):
                 code = "timeout"
             out.seek(0)
             text = out.read(200_000).decode("utf-8", "replace")
-        return {"code": code, "tests": {} if code == "timeout" else outcomes(report), "output": tidy(text, str(root))}
+        # the code under test can write to this folder: results of tests that it has changed do not count
+        intact = marks(root, files) == before
+        return {"code": code, "tests": outcomes(report) if intact and code != "timeout" else {}, "output": tidy(text, str(root))}
 
 
 def main():

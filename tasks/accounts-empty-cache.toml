@@ -51,3 +51,19 @@ new = '''
 
     def __len__(self):
 '''
+
+[[wrong]]
+new = '''
+        self.cache = cache or _DEFAULT
+'''
+
+[[wrong]]
+old = '''
+class AccountError(ValueError):
+'''
+new = '''
+_DEFAULT = Cache(size=1000, ttl=300)
+
+
+class AccountError(ValueError):
+'''

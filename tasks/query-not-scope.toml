@@ -43,3 +43,18 @@ new = '''
             word = self.take()[1]
             inner = lambda doc: any(word in str(v).lower() for v in doc.values())
 '''
+
+[[alternative]]
+old = '''
+            self.take()
+            inner = self.both()
+            return lambda doc: not inner(doc)
+'''
+new = '''
+            odd = False
+            while self.peek() == "NOT":
+                self.take()
+                odd = not odd
+            inner = self.unary()
+            return lambda doc: inner(doc) != odd
+'''

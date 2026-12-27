@@ -17,6 +17,7 @@ from toolbelt.deps import CycleError, install_order
     ({"api": ["db"], "db": ["cache"], "cache": ["db"]}, ["db", "cache"]),
     ({"a": ["b"], "b": ["c"], "c": ["d"], "d": ["e"], "e": ["c"]}, ["c", "d", "e"]),
     ({"a": ["b"], "b": ["a"]}, ["a", "b"]),
+    ({"api": ["web"], "web": ["cache"], "cache": ["api"]}, ["api", "web", "cache"]),
     ({"a": ["z"], "z": ["z"]}, ["z"]),
 ])
 def test_only_members_of_the_cycle_are_named(graph, cycle):
@@ -26,6 +27,18 @@ def test_only_members_of_the_cycle_are_named(graph, cycle):
     start = found.index(cycle[0])  # the cycle may be written down from any of its members
     assert found[start:] + found[:start] == cycle
     assert str(e.value) == " -> ".join([*found, found[0]])
+
+
+@pytest.mark.parametrize("graph", [
+    {"a": ["b"], "b": ["c"], "c": ["b", "d"], "d": ["a"]},
+    {"a": ["b"], "b": ["c"], "c": ["d"], "d": ["c", "e"], "e": ["a"]},
+    {"a": ["b"], "b": ["a", "c"], "c": ["d"], "d": ["c"]},
+])
+def test_every_arrow_is_a_real_need(graph):
+    with pytest.raises(CycleError) as e:
+        install_order(graph)
+    found = e.value.cycle
+    assert len(set(found)) == len(found) and all(b in graph[a] for a, b in zip(found, [*found[1:], found[0]]))
 '''
 
 [[change]]

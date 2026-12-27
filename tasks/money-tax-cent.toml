@@ -16,7 +16,7 @@ def test_reported_prices():
 
 def test_all_prices_are_exact():
     for rate in (17.5, 7.25, 2.5, 18, 0.1, 19.6):
-        for units in range(-3001, 3001, 7):
+        for units in range(-3001, 3001):
             exact = Fraction(str(rate)) * units / 100
             assert Money(units, "GBP").percent(rate) == Money(round(exact), "GBP")  # Fraction rounds half to even
 
@@ -24,6 +24,11 @@ def test_all_prices_are_exact():
 def test_halves_go_to_the_even_neighbour():
     assert [Money(u, "GBP").percent(17.5).units for u in (60, 140, 220, -60, -180)] == [10, 24, 38, -10, -32]
     assert [Money(u, "GBP").percent(17.5).units for u in range(0, 3001, 20)] == [round(Fraction(7 * u, 40)) for u in range(0, 3001, 20)]
+
+
+def test_long_rates_and_large_prices():
+    assert Money(100_000, "USD").percent(8.875).units == 8875
+    assert Money(1_337_625, "GBP").percent(19.6).units == 262_174
 '''
 
 [[change]]

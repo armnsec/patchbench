@@ -54,13 +54,8 @@
  },
  "cron-either-day": {
   "mutants": 39,
-  "caught": 38,
-  "survivors": [
-   [
-    "-            raise ValueError('a cron expression has five fields')",
-    "+            pass"
-   ]
-  ]
+  "caught": 39,
+  "survivors": []
  },
  "deps-cycle-path": {
   "mutants": 6,
@@ -147,8 +142,13 @@
  },
  "query-not-scope": {
   "mutants": 29,
-  "caught": 29,
-  "survivors": []
+  "caught": 28,
+  "survivors": [
+   [
+    "-        raise QueryError(f\"expected a search term, found {kind or 'the end'}\")",
+    "+        raise QueryError(f\"expected a search term, found {kind and 'the end'}\")"
+   ]
+  ]
  },
  "ratelimit-polling": {
   "mutants": 8,

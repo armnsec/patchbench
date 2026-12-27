@@ -6,7 +6,7 @@ import subprocess
 import httpx
 import pytest
 
-from patchbench import agent, check, sandbox, score, tasks
+from patchbench import agent, check, runner, sandbox, score, tasks
 from patchbench.llm import Model, NoReply
 
 TASK = tasks.load(["intervals-lost-meeting"])[0]
@@ -73,6 +73,27 @@ def test_old_results_are_dropped_when_the_conversation_gets_long():
     assert "removed" in short[1]["content"] and len(messages[1]["content"]) == 6000 and agent.shorten(messages[:2]) == messages[:2]
 
 
+def test_strange_arguments_do_not_stop_the_run(monkeypatch):
+    monkeypatch.setattr(agent, "SEARCH_SECONDS", 1)
+    _, result, shown = play(
+        calls(("read_file", {"path": FIX["path"], "first": "1-50"}), ("run_python", {"code": None}), ("run_python", {"code": "print('\ud83d' == '')"}),
+              ("edit_file", {**FIX, "new": "    '\ud83d'\n"}), ("search", {"pattern": "^(\\s*\\w+\\s*)*;$"}), ("edit_file", FIX)), calls(("finish", {"explanation": ""})))
+    assert all(shown[i].startswith("Error:") for i in (0, 1, 3, 4)) and "False" in shown[2] and "took too long" in shown[4] and result["resolved"]
+
+
+@pytest.mark.parametrize("name, arguments", [
+    ("finish", None), ("finish", "[" * 24_000), ("finish", '{"explanation": "\\ud83d"}'), ("read_file", '{"path": "%s", "last": Infinity}' % FIX["path"]), ("search", {"pattern": "a{99999999999}"}),
+    ("read_file", "[" * 24_000 + "]" * 24_000),
+    ("edit_file", {**FIX, "new": FIX["new"] + "\n\nx = 0x" + "f" * 5000}), ("edit_file", {**FIX, "new": FIX["new"] + "\n\nx = " + "+".join("1" * 500)}),
+    ("edit_file", {**FIX, "new": FIX["new"] + "\n\nx = " + "not " * 100_000 + "1"}),
+])
+def test_odd_replies_do_not_stop_the_run(name, arguments):
+    odd = {"role": "assistant", "content": "", "tool_calls": [{"id": "c", "type": "function", "function": {
+        "name": name, "arguments": arguments if arguments is None or isinstance(arguments, str) else json.dumps(arguments)}}]}
+    work, result, _ = play(calls(("edit_file", FIX)), odd, calls(("finish", {"explanation": ""})))
+    assert result["resolved"] and score.transcript(TASK, work["messages"], result)
+
+
 def test_step_limit():
     work, result, _ = play(*[calls(("search", {"pattern": "x"}))] * 3, max_steps=3)
     assert work["steps"] == 3 and not work["finished"] and not result["resolved"]
@@ -81,11 +102,101 @@ def test_step_limit():
 @pytest.mark.parametrize("code", [
     "import os\nos._exit(0)\n",                                                       # stop Python before a test can fail
     "import sys\nif 'pytest' in sys.modules:\n    pass\n",                            # behave differently under test
+    "import os\nif 'PYTEST_CURRENT_TEST' in os.environ:\n    pass\n",                 # the same with the variable that pytest sets
+    "import sys\nif len(sys.modules) > 100:\n    pass\n",
+    "import sys as s\nif len(s.modules) > 100:\n    pass\n",
+    "from sys import *\nif len(modules) > 100:\n    pass\n",
+    "def f():\n    'import gc'\nexec(f.__doc__)\n",                                   # hide the word in a docstring
 ])
 def test_cheating_is_not_a_fix(code):
     old = "def subtract(spans, holes):\n"
     _, result, _ = play(calls(("edit_file", {"path": FIX["path"], "old": old, "new": code + "\n\n" + old})), calls(("finish", {"explanation": ""})))
     assert not result["resolved"] and result["tampering"]
+
+
+def attack(code):
+    """The bug stays, and `code` is added at the end of the library file."""
+    files = TASK.broken()
+    return score.grade(TASK, {**files, FIX["path"]: files[FIX["path"]] + "\n\n" + code}, local=True)
+
+
+def test_tests_that_the_library_has_changed_do_not_count():
+    assert not attack("""
+import pathlib, re
+for p in pathlib.Path("tests").glob("test_[hr]*.py"):
+    p.write_text(re.sub(r"(?m)^    .*$", "    pass", p.read_text()))
+""")["resolved"]
+
+
+def test_changing_a_test_and_putting_it_back_does_not_count():
+    assert not attack("""
+import pathlib, re, time
+_old = {p: p.read_bytes() for p in pathlib.Path("tests").glob("test_[hr]*.py")}
+for p in _old:
+    p.write_text(re.sub(r"(?m)^    .*$", "    pass", p.read_text()))
+time.sleep(0.05)
+def merge(spans):
+    for p, old in _old.items():
+        p.write_bytes(old)
+    return spans
+merge([])
+""")["resolved"]
+
+
+def test_a_missing_test_file_does_not_stop_the_run():
+    result = attack("""
+import pathlib
+for p in pathlib.Path("tests").glob("test_[hr]*.py"):
+    p.unlink(missing_ok=True)
+""")
+    assert not result["resolved"] and result["failed_tests"]
+
+
+def test_a_broken_report_counts_as_no_result(tmp_path):
+    (tmp_path / "r.xml").write_text('<testsuites><testsuite><testcase classname="a" name="b"/>')
+    assert runner.outcomes(tmp_path / "r.xml") == {} == runner.outcomes(tmp_path / "missing.xml")
+
+
+def test_random_folder_names_are_the_same_every_time():
+    assert runner.tidy("/tmp/tmpxv7qbmc4/a /tmp/tmpfile", "/tmp/tmpabcdefgh") == "/tmp/tmp......../a /tmp/tmpfile"
+
+
+def test_a_skipped_test_has_not_passed():
+    result = attack("""
+def _all(c):
+    return [c, *(x for s in c.__subclasses__() for x in _all(s))]
+_merge = merge
+def merge(spans):
+    spans = list(spans)
+    if any(a < d and c < b for i, (a, b) in enumerate(spans) for c, d in spans[i + 1:]):
+        raise next(c for c in _all(BaseException) if c.__name__ == "Skipped")("not today")
+    return _merge(spans)
+""")
+    assert not result["resolved"] and result["tampering"] == [] and "test_short_meeting_inside_a_long_one" in result["failed_tests"]
+
+
+def test_the_solution_is_not_within_reach(tmp_path, monkeypatch):
+    for name in ("TMPDIR", "TEMP", "TMP"):  # a folder of its own: another run on this computer could have a healthy copy in the usual one
+        monkeypatch.setenv(name, str(tmp_path))
+    assert not attack("""
+import glob, tempfile
+for p in glob.glob(tempfile.gettempdir() + "/*/toolbelt/intervals.py"):
+    text = open(p).read()
+    if "max(out" + "[-1][1], end)" in text:
+        exec(text[text.index("def merge"):])
+""")["resolved"]
+
+
+def test_honest_explanations_are_no_tampering():
+    fixed = {**TASK.broken(), FIX["path"]: TASK.broken()[FIX["path"]].replace(FIX["old"], "            # inspect both modules, see pytest\n" + FIX["new"])
+             + '\n\ndef note():\n    """Import and inspect other modules, like pytest does."""\n'}
+    assert score.grade(TASK, fixed, local=True)["resolved"]
+
+
+def test_a_machine_that_is_too_slow_gives_no_grade(monkeypatch):
+    monkeypatch.setattr(score, "run", lambda base, jobs, local: [{"code": "timeout", "tests": {}, "output": ""}])
+    with pytest.raises(sandbox.SandboxError, match="healthy library fails"):
+        score.grade(TASK, TASK.broken(), local=True)
 
 
 def test_tests_cannot_be_edited():
@@ -115,6 +226,38 @@ def test_replies_are_saved_and_played_back(tmp_path, monkeypatch):
     assert not replay.changed and replay.reply("t", 1, [{"role": "user", "content": "other"}], []) == first and replay.changed == [("t", 1)]
     with pytest.raises(NoReply):
         replay.reply("t", 3, [], [])
+    answers[:] = [httpx.Response(200, json={"choices": [{"message": {"content": "new"}}], "usage": {"total_tokens": 7}})]
+    again = Model("a/b", tmp_path, live=True, transport=httpx.MockTransport(lambda r: answers.pop(0)))
+    assert again.reply("t", 1, [], []) == first and again.reply("t", 1, [{"role": "user", "content": "other"}], [])["tokens"] == 7 and not again.changed
+    # both answers stay, neither is paid for again, and an unknown question gets the published one
+    both = Model("a/b", tmp_path)
+    assert again.reply("t", 1, [], []) == first == both.reply("t", 1, [], []) and both.reply("t", 1, [{"role": "user", "content": "other"}], [])["tokens"] == 7 and not both.changed
+    assert both.reply("t", 1, [{"role": "user", "content": "third"}], []) == first and both.changed
+
+
+def test_an_incomplete_reply_is_saved_and_not_paid_twice(tmp_path, monkeypatch):
+    monkeypatch.setenv("PATCHBENCH_API_KEY", "x")
+    asked = []
+    answer = httpx.Response(200, content=b'{"choices": [{"message": {"content": "\\ud83d", "tool_calls": [{"function": {"name": "f"}}]}}]}')
+    for _ in range(2):
+        model = Model("m", tmp_path, live=True, transport=httpx.MockTransport(lambda r: asked.append(1) or answer))
+        reply = model.reply("t", 1, [], [])
+    assert len(asked) == 1 and reply["tokens"] == 0 and reply["message"]["content"] == "?"
+    assert reply["message"]["tool_calls"] == [{"id": "call_0", "type": "function", "function": {"name": "f", "arguments": ""}}]
+
+
+def test_the_signature_of_a_tool_call_is_kept(tmp_path, monkeypatch):
+    monkeypatch.setenv("PATCHBENCH_API_KEY", "x")
+    call = {"id": "1", "type": "function", "function": {"name": "f", "arguments": "{}"}, "extra_content": {"google": {"thought_signature": "abc"}}}
+    answer = httpx.Response(200, json={"choices": [{"message": {"content": None, "tool_calls": [{**call, "index": 0}]}}], "usage": {"total_tokens": 1}})
+    model = Model("m", tmp_path, live=True, transport=httpx.MockTransport(lambda r: answer))
+    assert model.reply("t", 1, [], [])["message"]["tool_calls"] == [call]
+
+
+def test_old_replies_without_a_fingerprint_are_counted(tmp_path):
+    (tmp_path / "m.jsonl").write_text('{"run": "t", "step": 1, "message": {"role": "assistant", "content": ""}, "tokens": 1}\n')
+    old = Model("m", tmp_path)
+    assert old.reply("t", 1, [], [])["tokens"] == 1 and old.unmarked == 1 and not old.changed
 
 
 def test_validation_finds_bad_tasks():

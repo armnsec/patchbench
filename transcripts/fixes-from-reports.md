@@ -1,6 +1,6 @@
 # Fixes written from the reports alone
 
-Six AI agents (Claude) each got one copy of the library with three to five of the bugs in it, the visible tests and the reports of these bugs. They did not get the
+Six AI agents each got one copy of the library with three to five of the bugs in it, the visible tests and the reports of these bugs. They did not get the
 healthy code, the hidden tests or any hint about what had been broken. Every fix below passes the visible and the hidden tests of its task.
 
 ## accounts-empty-cache

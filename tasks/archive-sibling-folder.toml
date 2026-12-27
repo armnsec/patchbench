@@ -35,6 +35,10 @@ def test_harmless_names_still_work(tmp_path):
     safe_extract(zipped("a/b.txt", "a..b.txt", "c/../d.txt", "..hidden"), tmp_path / "uploads")
     found = sorted(p.relative_to(tmp_path / "uploads").as_posix() for p in tmp_path.rglob("*") if p.is_file())
     assert found == ["..hidden", "a..b.txt", "a/b.txt", "d.txt"]
+
+
+def test_an_entry_for_the_folder_itself_is_harmless(tmp_path):
+    assert [p.name for p in safe_extract(zipped("./", "./a.txt"), tmp_path / "uploads")] == ["a.txt"]
 '''
 
 [[change]]

@@ -2,6 +2,8 @@
 import ast
 import json
 import re
+import subprocess
+import sys
 from math import log
 
 from . import sandbox
@@ -22,6 +24,7 @@ Answer with one or more calls of `edit_file`. You get no second attempt."""
 
 
 MAX_STEPS = 6
+SEARCH_SECONDS = 10
 CONTEXT = 17_000  # characters, about 5,000 tokens: larger requests are refused by free API plans
 
 
@@ -43,6 +46,13 @@ TOOLS = [
     EDIT,
     _tool("finish", "Say that the bug is fixed.", explanation={**TEXT}),
 ]
+
+
+# in a process of its own, because a regular expression can run for ever and cannot be stopped from inside
+SEARCH = """import json, re, sys
+pattern, files = json.load(sys.stdin)
+regex = re.compile(pattern)
+json.dump([f"{name}:{i}: {line}" for name, text in files.items() for i, line in enumerate(text.splitlines(), 1) if regex.search(line)], sys.stdout)"""
 
 
 class ToolError(ValueError):
@@ -100,13 +110,17 @@ class Workspace:
 
     def search(self, pattern):
         try:
-            regex = re.compile(pattern)
+            re.compile(pattern)
+            hits = json.loads(subprocess.run([sys.executable, "-I", "-c", SEARCH], input=json.dumps([pattern, self.files]), capture_output=True, text=True, timeout=SEARCH_SECONDS, check=True).stdout)
         except re.error as e:
             raise ToolError(f"bad regular expression: {e}") from None
-        hits = [f"{name}:{i}: {line}" for name, text in self.files.items() for i, line in enumerate(text.splitlines(), 1) if regex.search(line)]
+        except subprocess.TimeoutExpired:
+            raise ToolError("the search took too long, use a simpler regular expression") from None
         return "\n".join(hits[:60]) or "nothing found"
 
     def run_python(self, code):
+        if not isinstance(code, str):
+            raise ToolError("code must be a text")
         self.scripts += 1
         result = self._run({"files": {"script.py": code}, "python": ["script.py"]})
         return ("(stopped after 15 seconds)\n" if result["code"] == "timeout" else "") + (result["output"] or "(no output)")
@@ -118,8 +132,9 @@ class Workspace:
             raise ToolError("you may only change files in toolbelt/")
         try:
             files = replace_once(self.files, path, old, new)
-            ast.parse(files[path])
-        except (ValueError, SyntaxError) as e:
+            ast.unparse(ast.parse(files[path]))  # the grading does this too
+            files[path].encode()  # half an emoji cannot be saved
+        except (ValueError, SyntaxError, RecursionError, MemoryError) as e:
             raise ToolError(f"nothing was changed: {e}") from None
         self.files = files
         self.edits += 1
@@ -132,7 +147,7 @@ class Workspace:
             if tool is None:
                 raise ToolError(f"there is no tool '{name}'")
             text = tool(**json.loads(arguments or "{}"))
-        except (ToolError, TypeError, json.JSONDecodeError) as e:
+        except (ValueError, TypeError, OverflowError, RecursionError) as e:  # among them ToolError and arguments that are not JSON
             text = f"Error: {e}"
         return text if len(text) <= 6000 else text[:2500] + "\n[...]\n" + text[-3400:]
 

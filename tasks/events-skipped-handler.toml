@@ -43,6 +43,18 @@ def test_handlers_added_or_removed_during_an_event_count_from_the_next_one():
     assert seen == ["first", "second"]
     bus.emit("x")
     assert seen == ["first", "second", "first", "new"]
+
+
+def test_a_handler_that_is_only_added_waits_for_the_next_event():
+    seen, bus = [], Bus()
+
+    def first(event, payload):
+        seen.append("first")
+        if len(seen) == 1:
+            bus.on("x", lambda e, p: seen.append("new"))
+    bus.on("x", first)
+    bus.emit("x")
+    assert seen == ["first"]
 '''
 
 [[change]]

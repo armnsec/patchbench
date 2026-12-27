@@ -47,6 +47,15 @@ def test_a_failing_handler_is_not_tried_again():
     assert seen == [1]
 
 
+def test_a_handler_that_is_removed_during_the_event_still_runs():
+    seen, bus = [], Bus()
+    bus.on("x", lambda e, p: off(), priority=1)
+    off = bus.once("x", lambda e, p: seen.append(p))
+    bus.emit("x", 1)  # emit promises to call everyone who was registered when the event started
+    bus.emit("x", 2)
+    assert seen == [1]
+
+
 def test_two_registrations_run_once_each_and_can_be_removed():
     seen, bus = [], Bus()
     handler = lambda e, p: seen.append(p)

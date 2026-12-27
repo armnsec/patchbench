@@ -57,6 +57,27 @@ def test_a_failed_outer_transaction_undoes_everything():
             raise KeyError
     store.set("after", 1)
     assert [k for k, _ in store.scan()] == ["after", "before"]
+
+
+def test_later_changes_survive_a_restart(tmp_path):
+    store = KVStore(tmp_path / "data.db")
+    with pytest.raises(KeyError):
+        with store.transaction():
+            store.set("lost", 1)
+            raise KeyError
+    store.set("kept", 1)
+    store.db.close()
+    assert KVStore(tmp_path / "data.db").scan() == [("kept", 1)]
+
+
+def test_ctrl_c_undoes_everything_too():
+    store = KVStore()
+    with pytest.raises(KeyboardInterrupt):
+        with store.transaction():
+            store.set("a", 1)
+            raise KeyboardInterrupt
+    store.set("b", 1)
+    assert store.scan() == [("b", 1)] and not store.db.in_transaction
 '''
 
 [[change]]

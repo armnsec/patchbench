@@ -28,7 +28,7 @@ def test_a_refused_change_leaves_no_trace(cached_before):
     if cached_before:
         accounts.profile("ana@example.com")
     with pytest.raises(ExceptionGroup):
-        accounts.update("ana@example.com", name="Rude")
+        accounts.update("Ana@Example.com", name="Rude")
     assert accounts.profile("ana@example.com")["name"] == "Ana"
     assert accounts.store.get("user:ana@example.com")["name"] == "Ana"
 
@@ -38,6 +38,14 @@ def test_an_accepted_change_is_visible_at_once():
     accounts.profile("ana@example.com")
     accounts.update("ana@example.com", name="Ana B.")
     assert accounts.profile("ana@example.com")["name"] == "Ana B."
+
+
+def test_a_refused_change_also_undoes_what_other_handlers_stored():
+    accounts = account(refuse=True)
+    accounts.bus.on("account.changing", lambda event, payload: accounts.store.set("last_change", payload), priority=1)
+    with pytest.raises(ExceptionGroup):
+        accounts.update("ana@example.com", name="Rude")
+    assert accounts.store.get("last_change") is None
 '''
 
 [[change]]

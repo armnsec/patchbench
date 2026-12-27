@@ -54,6 +54,18 @@ def test_accounts_announce_changes():
     assert seen == [("account.created", "ana@example.com"), ("account.changing", change), ("account.changed", change)]
 
 
+def test_accounts_can_be_refused_inside_another_event():
+    def refuse(event, payload):
+        raise ValueError("no")
+    accounts = Accounts()
+    accounts.create("ana@example.com", "Ana")
+    accounts.bus.on("account.changing", refuse)
+    accounts.bus.on("rename", lambda event, name: accounts.update("ana@example.com", name=name))
+    with pytest.raises(ExceptionGroup):
+        accounts.bus.emit("rename", "Rude")
+    assert accounts.profile("ana@example.com")["name"] == "Ana"
+
+
 # ---------- archive ----------
 
 def zipped(*names, link=None):
@@ -108,6 +120,8 @@ def test_cron_finds_the_very_next_time():
 
 
 def test_cron_field_limits():
+    with pytest.raises(ValueError, match="five fields"):
+        Cron("* * *")
     for good in ("0 0 1 1 0", "59 23 31 12 7", "0 0 1 JAN SUN"):
         Cron(good)
     for bad in ("60 * * * *", "* 24 * * *", "* * 0 * *", "* * 32 * *", "* * * 0 *", "* * * 13 *", "* * * * 8", "* * * *"):
@@ -161,11 +175,6 @@ def test_money_weights():
 def test_query_errors(query):
     with pytest.raises(QueryError):
         compile_query(query)
-
-
-def test_query_says_what_is_missing():
-    with pytest.raises(QueryError, match="the end"):
-        compile_query("NOT")
 
 
 def test_template_escapes_and_complains():

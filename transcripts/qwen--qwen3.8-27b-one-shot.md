@@ -73,7 +73,7 @@ changed. The existing tests pass.
 ````
 </details>
 
-Failed tests: test_a_profile_is_a_private_copy
+Failed tests: test_a_profile_is_a_private_copy, test_deeper_values_are_private_too
 
 ## accounts-veto-cached: solved
 
@@ -223,7 +223,7 @@ changed. The existing tests pass.
 ````
 </details>
 
-## cache-name-clash: solved
+## cache-name-clash: not solved
 
 **Two cached functions return each other's results**
 
@@ -243,6 +243,8 @@ path: toolbelt/cache.py
 changed. The existing tests pass.
 ````
 </details>
+
+Failed tests: test_a_reloaded_plugin_starts_with_nothing
 
 ## cron-december: not solved
 
@@ -296,7 +298,7 @@ changed. The existing tests pass.
 ````
 </details>
 
-Failed tests: test_accounts, test_accounts_announce_changes, test_accounts_defaults, test_accounts_unknown_address, test_archive, test_archive_limits, test_archive_returns_the_files_and_makes_folders, test_cache_drops_the_entry_that_was_not_used[<lambda>0], test_cache_drops_the_entry_that_was_not_used[<lambda>1], test_cache_entries_expire, test_cache_evicts_the_least_recently_used_entry, test_circuit_breaker_opens, test_cron_field_limits, test_cron_finds_the_very_next_time, test_cron_next_run, test_deps_equals_come_in_alphabetical_order, test_event_bus, test_events_order_and_errors, test_impossible_date_raises, test_install_order, test_intervals, test_intervals_odd_spans, test_json_patch, test_jsonpatch_same_and_shorter, test_kvstore, test_memoize_calls_once, test_money, test_money_weights, test_next_run_is_in_the_next_year, test_query, test_query_errors[( )], test_query_errors[(red], test_query_errors[NOT], test_query_errors[red AND], test_query_errors[red OR], test_query_errors[red)], test_query_says_what_is_missing, test_rate_limiter, test_result_is_always_in_the_future, test_retry_waits_longer_each_time, test_template, test_template_escapes_and_complains, test_template_missing_values_are_empty, test_the_start_of_january_is_not_skipped
+Failed tests: test_a_leap_day_is_found_even_if_it_is_far_away, test_accounts, test_accounts_announce_changes, test_accounts_can_be_refused_inside_another_event, test_accounts_defaults, test_accounts_unknown_address, test_archive, test_archive_limits, test_archive_returns_the_files_and_makes_folders, test_cache_drops_the_entry_that_was_not_used[<lambda>0], test_cache_drops_the_entry_that_was_not_used[<lambda>1], test_cache_entries_expire, test_cache_evicts_the_least_recently_used_entry, test_circuit_breaker_opens, test_cron_field_limits, test_cron_finds_the_very_next_time, test_cron_next_run, test_deps_equals_come_in_alphabetical_order, test_event_bus, test_events_order_and_errors, test_impossible_date_raises, test_install_order, test_intervals, test_intervals_odd_spans, test_json_patch, test_jsonpatch_same_and_shorter, test_kvstore, test_memoize_calls_once, test_money, test_money_weights, test_next_run_is_in_the_next_year, test_query, test_query_errors[( )], test_query_errors[(red], test_query_errors[NOT], test_query_errors[red AND], test_query_errors[red OR], test_query_errors[red)], test_rate_limiter, test_result_is_always_in_the_future, test_retry_waits_longer_each_time, test_template, test_template_escapes_and_complains, test_template_missing_values_are_empty, test_the_start_of_january_is_not_skipped
 
 ## cron-either-day: solved
 
@@ -680,9 +682,9 @@ FAILED tests/test_toolbelt.py::test_money - AssertionError: assert [Money(uni...
 ````
 </details>
 
-Failed tests: test_charges_are_unchanged, test_money, test_refund_mirrors_the_charge
+Failed tests: test_charges_are_unchanged, test_leftovers_go_to_the_parts_that_were_cut_the_most, test_money, test_refund_mirrors_the_charge
 
-## money-tax-cent: solved
+## money-tax-cent: not solved
 
 **Tax is off by one cent for some prices**
 
@@ -702,6 +704,8 @@ path: toolbelt/money.py
 changed. The existing tests pass.
 ````
 </details>
+
+Failed tests: test_all_prices_are_exact, test_long_rates_and_large_prices
 
 ## query-not-scope: solved
 
