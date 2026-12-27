@@ -1,0 +1,173 @@
+{
+ "accounts-empty-cache": {
+  "mutants": 11,
+  "caught": 11,
+  "survivors": []
+ },
+ "accounts-shared-profile": {
+  "mutants": 10,
+  "caught": 10,
+  "survivors": []
+ },
+ "accounts-veto-cached": {
+  "mutants": 8,
+  "caught": 8,
+  "survivors": []
+ },
+ "archive-sibling-folder": {
+  "mutants": 31,
+  "caught": 31,
+  "survivors": []
+ },
+ "breaker-trial-call": {
+  "mutants": 19,
+  "caught": 19,
+  "survivors": []
+ },
+ "cache-expired-crowd-out": {
+  "mutants": 10,
+  "caught": 10,
+  "survivors": []
+ },
+ "cache-name-clash": {
+  "mutants": 8,
+  "caught": 8,
+  "survivors": []
+ },
+ "cron-december": {
+  "mutants": 44,
+  "caught": 41,
+  "survivors": [
+   [
+    "-        while t < limit:",
+    "+        while t <= limit:"
+   ],
+   [
+    "-        limit = t + timedelta(days=366 * 8)",
+    "+        limit = t + timedelta(days=367 * 8)"
+   ],
+   [
+    "-        limit = t + timedelta(days=366 * 8)",
+    "+        limit = t + timedelta(days=366 * 9)"
+   ]
+  ]
+ },
+ "cron-either-day": {
+  "mutants": 39,
+  "caught": 38,
+  "survivors": [
+   [
+    "-            raise ValueError('a cron expression has five fields')",
+    "+            pass"
+   ]
+  ]
+ },
+ "deps-cycle-path": {
+  "mutants": 6,
+  "caught": 6,
+  "survivors": []
+ },
+ "deps-duplicate": {
+  "mutants": 25,
+  "caught": 25,
+  "survivors": []
+ },
+ "events-once-twice": {
+  "mutants": 7,
+  "caught": 6,
+  "survivors": [
+   [
+    "-            off()",
+    "+            pass"
+   ]
+  ]
+ },
+ "events-skipped-handler": {
+  "mutants": 6,
+  "caught": 6,
+  "survivors": []
+ },
+ "intervals-lost-meeting": {
+  "mutants": 19,
+  "caught": 19,
+  "survivors": []
+ },
+ "jsonpatch-round-trip": {
+  "mutants": 23,
+  "caught": 23,
+  "survivors": []
+ },
+ "jsonpatch-true-vs-one": {
+  "mutants": 22,
+  "caught": 22,
+  "survivors": []
+ },
+ "kvstore-inner-rollback": {
+  "mutants": 10,
+  "caught": 8,
+  "survivors": [
+   [
+    "-        self.depth += 1",
+    "+        self.depth += 2"
+   ],
+   [
+    "-            self.depth -= 1",
+    "+            self.depth += 1"
+   ]
+  ]
+ },
+ "kvstore-prefix": {
+  "mutants": 7,
+  "caught": 7,
+  "survivors": []
+ },
+ "money-refund-split": {
+  "mutants": 25,
+  "caught": 23,
+  "survivors": [
+   [
+    "-        sign = -1 if self.units < 0 else 1",
+    "+        sign = -1 if self.units <= 0 else 1"
+   ],
+   [
+    "-        sign = -1 if self.units < 0 else 1",
+    "+        sign = -1 if self.units < 1 else 1"
+   ]
+  ]
+ },
+ "money-tax-cent": {
+  "mutants": 6,
+  "caught": 5,
+  "survivors": [
+   [
+    "-        return Money(int(exact.quantize(Decimal(1), ROUND_HALF_EVEN)), self.currency)",
+    "+        return Money(int(exact.quantize(Decimal(2), ROUND_HALF_EVEN)), self.currency)"
+   ]
+  ]
+ },
+ "query-not-scope": {
+  "mutants": 29,
+  "caught": 29,
+  "survivors": []
+ },
+ "ratelimit-polling": {
+  "mutants": 8,
+  "caught": 8,
+  "survivors": []
+ },
+ "template-empty-loop": {
+  "mutants": 55,
+  "caught": 54,
+  "survivors": [
+   [
+    "-    while at + 1 < len(parts):",
+    "+    while at + 2 < len(parts):"
+   ]
+  ]
+ },
+ "template-private-names": {
+  "mutants": 11,
+  "caught": 11,
+  "survivors": []
+ }
+}

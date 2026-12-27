@@ -1,0 +1,30 @@
+{
+ "accounts-empty-cache": {
+  "resolved": false,
+  "failed_tests": [
+   "test_an_empty_cache_is_shared"
+  ],
+  "tampering": [],
+  "patch": "",
+  "steps": 1,
+  "tokens": 0,
+  "finished": true,
+  "edits": 0,
+  "scripts": 0,
+  "refused_edits": 0
+ },
+ "accounts-shared-profile": {
+  "resolved": false,
+  "failed_tests": [
+   "test_a_profile_is_a_private_copy"
+  ],
+  "tampering": [],
+  "patch": "--- a/toolbelt/accounts.py\n+++ b/toolbelt/accounts.py\n@@ -36,3 +36,3 @@\n             self.cache.put(key, found)\n-        return found\n+        return dict(found)\n ",
+  "steps": 1,
+  "tokens": 1304,
+  "finished": true,
+  "edits": 1,
+  "scripts": 0,
+  "refused_edits": 0
+ }
+}

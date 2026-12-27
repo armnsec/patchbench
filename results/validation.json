@@ -1,0 +1,194 @@
+{
+ "accounts-empty-cache": {
+  "ok": true,
+  "problems": [],
+  "hidden_tests": 2,
+  "caught_by": 1,
+  "alternative_fix": true,
+  "wrong_fix": false
+ },
+ "accounts-shared-profile": {
+  "ok": true,
+  "problems": [],
+  "hidden_tests": 2,
+  "caught_by": 1,
+  "alternative_fix": true,
+  "wrong_fix": true
+ },
+ "accounts-veto-cached": {
+  "ok": true,
+  "problems": [],
+  "hidden_tests": 3,
+  "caught_by": 1,
+  "alternative_fix": true,
+  "wrong_fix": true
+ },
+ "archive-sibling-folder": {
+  "ok": true,
+  "problems": [],
+  "hidden_tests": 7,
+  "caught_by": 5,
+  "alternative_fix": true,
+  "wrong_fix": true
+ },
+ "breaker-trial-call": {
+  "ok": true,
+  "problems": [],
+  "hidden_tests": 3,
+  "caught_by": 1,
+  "alternative_fix": true,
+  "wrong_fix": true
+ },
+ "cache-expired-crowd-out": {
+  "ok": true,
+  "problems": [],
+  "hidden_tests": 3,
+  "caught_by": 1,
+  "alternative_fix": true,
+  "wrong_fix": true
+ },
+ "cache-name-clash": {
+  "ok": true,
+  "problems": [],
+  "hidden_tests": 2,
+  "caught_by": 1,
+  "alternative_fix": true,
+  "wrong_fix": true
+ },
+ "cron-december": {
+  "ok": true,
+  "problems": [],
+  "hidden_tests": 4,
+  "caught_by": "timeout",
+  "alternative_fix": true,
+  "wrong_fix": true
+ },
+ "cron-either-day": {
+  "ok": true,
+  "problems": [],
+  "hidden_tests": 3,
+  "caught_by": 1,
+  "alternative_fix": true,
+  "wrong_fix": true
+ },
+ "deps-cycle-path": {
+  "ok": true,
+  "problems": [],
+  "hidden_tests": 4,
+  "caught_by": 3,
+  "alternative_fix": true,
+  "wrong_fix": true
+ },
+ "deps-duplicate": {
+  "ok": true,
+  "problems": [],
+  "hidden_tests": 2,
+  "caught_by": 1,
+  "alternative_fix": true,
+  "wrong_fix": true
+ },
+ "events-once-twice": {
+  "ok": true,
+  "problems": [],
+  "hidden_tests": 4,
+  "caught_by": 1,
+  "alternative_fix": true,
+  "wrong_fix": true
+ },
+ "events-skipped-handler": {
+  "ok": true,
+  "problems": [],
+  "hidden_tests": 3,
+  "caught_by": 3,
+  "alternative_fix": true,
+  "wrong_fix": true
+ },
+ "intervals-lost-meeting": {
+  "ok": true,
+  "problems": [],
+  "hidden_tests": 2,
+  "caught_by": 2,
+  "alternative_fix": true,
+  "wrong_fix": true
+ },
+ "jsonpatch-round-trip": {
+  "ok": true,
+  "problems": [],
+  "hidden_tests": 3,
+  "caught_by": 2,
+  "alternative_fix": true,
+  "wrong_fix": true
+ },
+ "jsonpatch-true-vs-one": {
+  "ok": true,
+  "problems": [],
+  "hidden_tests": 13,
+  "caught_by": 5,
+  "alternative_fix": true,
+  "wrong_fix": true
+ },
+ "kvstore-inner-rollback": {
+  "ok": true,
+  "problems": [],
+  "hidden_tests": 3,
+  "caught_by": 2,
+  "alternative_fix": true,
+  "wrong_fix": true
+ },
+ "kvstore-prefix": {
+  "ok": true,
+  "problems": [],
+  "hidden_tests": 10,
+  "caught_by": 3,
+  "alternative_fix": true,
+  "wrong_fix": true
+ },
+ "money-refund-split": {
+  "ok": true,
+  "problems": [],
+  "hidden_tests": 2,
+  "caught_by": 1,
+  "alternative_fix": true,
+  "wrong_fix": true
+ },
+ "money-tax-cent": {
+  "ok": true,
+  "problems": [],
+  "hidden_tests": 3,
+  "caught_by": 3,
+  "alternative_fix": true,
+  "wrong_fix": true
+ },
+ "query-not-scope": {
+  "ok": true,
+  "problems": [],
+  "hidden_tests": 7,
+  "caught_by": 5,
+  "alternative_fix": false,
+  "wrong_fix": true
+ },
+ "ratelimit-polling": {
+  "ok": true,
+  "problems": [],
+  "hidden_tests": 3,
+  "caught_by": 2,
+  "alternative_fix": false,
+  "wrong_fix": true
+ },
+ "template-empty-loop": {
+  "ok": true,
+  "problems": [],
+  "hidden_tests": 8,
+  "caught_by": 8,
+  "alternative_fix": true,
+  "wrong_fix": true
+ },
+ "template-private-names": {
+  "ok": true,
+  "problems": [],
+  "hidden_tests": 11,
+  "caught_by": 9,
+  "alternative_fix": true,
+  "wrong_fix": true
+ }
+}
